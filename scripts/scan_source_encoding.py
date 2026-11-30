@@ -4,16 +4,21 @@
 
 - Python 源码带 BOM 对**执行**无碍，但会使以 `ast.parse(文本)` 做源码扫描的工具链直接报
   `SyntaxError: invalid non-printable character` → 故 `.py` **必须无 BOM**；
-- Windows PowerShell 5.1（本机默认）对**无 BOM** 的 UTF-8 源文件按 **GBK** 解码，中文注释会致
-  `Parser::ParseFile` 报错 → 故 `.ps1` **期望带 BOM**。
+- Windows PowerShell 5.1（本机默认）对**无 BOM** 的 UTF-8 源文件按 ANSI/GBK 解码；**仅当该
+  误解码真的导致解析错误时**才需要 BOM。非 ASCII 文本本身不是判据（例如偶数个汉字恰好按
+  GBK 对齐时可正常解析），故 `.ps1` 以「本机 PowerShell 解析器实际错误数 > 0」为准，避免
+  把可正常执行的脚本误报为违规。
 
 **契约（本模块为单一事实源）**：
 
 | 规则 | 扩展名 | 判据 | 违规类型 |
 |------|--------|------|----------|
 | `REQUIRED_NO_BOM` | `.py` | **不得**带 BOM | `bom_forbidden_py`（FAIL） |
-| `REQUIRED_BOM_IF_NON_ASCII` | `.ps1` | 含非 ASCII 则**必须**带 BOM | `ps1_bom_required_non_ascii`（FAIL） |
+| `REQUIRED_BOM_IF_NON_ASCII` | `.ps1` | 含非 ASCII 且 **ANSI 解码后解析失败** → 必须带 BOM | `ps1_bom_required_parse_error`（FAIL） |
 | 其余 `TEXT_EXTENSIONS` | `.json`/`.md`/`.sql`/`.ts`/… | 未定 | 仅统计上报（不计失败） |
+
+`.ps1` 解析判据依赖本机 PowerShell（`powershell`/`pwsh`）；不可用时降级为 `warnings`
+（`ps1_bom_parse_unverified`），不产生 FAIL——Linux/CI 无 Windows PowerShell 时不误判。
 
 `doc/tmp`（临时工作目录，`.gitignore` 覆盖）整体排除，不作为契约面。
 
@@ -29,6 +34,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import subprocess
 import sys
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -41,6 +48,8 @@ TEXT_EXTENSIONS: frozenset[str] = frozenset(
 )
 
 UTF8_BOM = b"\xef\xbb\xbf"
+POWERSHELL_CANDIDATES: tuple[str, ...] = ("powershell", "pwsh")
+POWERSHELL_PARSE_TIMEOUT_SECONDS = 20
 
 # ==================== 扫描范围 ====================
 # 本仓（OpenBase）为跨仓治理位：以「Dev 目录下的同级仓」为默认扫描根
@@ -104,13 +113,83 @@ def _has_non_ascii(path: Path) -> bool:
         return True
 
 
+def find_powershell() -> str | None:
+    """定位本机 PowerShell（Windows PowerShell 5.1 优先，其次 pwsh）.
+
+    IDE/沙箱常裁剪 `PATH`，故除 `shutil.which` 外补充 Windows 标准安装路径。
+    """
+    seen: set[str] = set()
+    candidates: list[Path] = []
+    for name in POWERSHELL_CANDIDATES:
+        resolved = shutil.which(name)
+        if resolved:
+            candidates.append(Path(resolved))
+    windows_dir = os.environ.get("WINDIR") or os.environ.get("SystemRoot")
+    if windows_dir:
+        base = Path(windows_dir)
+        candidates.append(
+            base / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+        )
+        candidates.append(
+            base / "Sysnative" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+        )
+    for program_files in filter(
+        None, (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"))
+    ):
+        candidates.append(Path(program_files) / "PowerShell" / "7" / "pwsh.exe")
+    for candidate in candidates:
+        key = str(candidate).lower()
+        if key in seen or not candidate.is_file():
+            continue
+        seen.add(key)
+        return str(candidate)
+    return None
+
+
+def ansi_parse_error_count(path: Path, executable: str) -> int | None:
+    """模拟 Windows PowerShell 按本机 ANSI 代码页解码后的解析错误数.
+
+    返回 ``None`` 表示探测失败（PowerShell 异常/超时/输出不可解析），调用方应降级为
+    ``warnings`` 而非误判为违规。
+    """
+    quoted_path = str(path).replace("'", "''")
+    probe = (
+        "$ErrorActionPreference='Stop';"
+        f"$path='{quoted_path}';"
+        "$bytes=[System.IO.File]::ReadAllBytes($path);"
+        "$cp=[System.Globalization.CultureInfo]::CurrentCulture.TextInfo.ANSICodePage;"
+        "$text=[System.Text.Encoding]::GetEncoding($cp).GetString($bytes);"
+        "$tokens=$null;$errors=$null;"
+        "[void][System.Management.Automation.Language.Parser]::ParseInput("
+        "$text,[ref]$tokens,[ref]$errors);"
+        "[Console]::Out.Write($errors.Count)"
+    )
+    try:
+        completed = subprocess.run(
+            [executable, "-NoProfile", "-NonInteractive", "-Command", probe],
+            capture_output=True,
+            text=True,
+            timeout=POWERSHELL_PARSE_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    try:
+        return int(completed.stdout.strip() or "0")
+    except ValueError:
+        return None
+
+
 def scan(roots: Iterable[Path] | None = None) -> dict:
     """执行契约扫描，返回 JSON 友好报告（`pass` 为 False 表示存在违规）"""
     resolved_roots = [Path(root) for root in roots] if roots is not None else discover_roots()
+    powershell = find_powershell()
 
     scanned_files = 0
     bom_hits_by_kind: dict[str, int] = {}
     violations: list[dict] = []
+    warnings: list[dict] = []
 
     for root in resolved_roots:
         for path in iter_files(root):
@@ -126,9 +205,31 @@ def scan(roots: Iterable[Path] | None = None) -> dict:
                     {"repo": root.name, "path": relative, "kind": "bom_forbidden_py"}
                 )
             elif not has_bom and suffix in REQUIRED_BOM_IF_NON_ASCII and _has_non_ascii(path):
-                violations.append(
-                    {"repo": root.name, "path": relative, "kind": "ps1_bom_required_non_ascii"}
+                parse_errors = (
+                    ansi_parse_error_count(path, powershell) if powershell else None
                 )
+                if parse_errors is None:
+                    warnings.append(
+                        {
+                            "repo": root.name,
+                            "path": relative,
+                            "kind": "ps1_bom_parse_unverified",
+                            "reason": (
+                                "powershell unavailable"
+                                if not powershell
+                                else "powershell parse probe failed"
+                            ),
+                        }
+                    )
+                elif parse_errors > 0:
+                    violations.append(
+                        {
+                            "repo": root.name,
+                            "path": relative,
+                            "kind": "ps1_bom_required_parse_error",
+                            "parse_errors": parse_errors,
+                        }
+                    )
 
     return {
         "roots": [str(root) for root in resolved_roots],
@@ -136,6 +237,7 @@ def scan(roots: Iterable[Path] | None = None) -> dict:
         "bom_hits_total": sum(bom_hits_by_kind.values()),
         "bom_hits_by_kind": bom_hits_by_kind,
         "violations": violations,
+        "warnings": warnings,
         "policy": {
             "required_no_bom": sorted(REQUIRED_NO_BOM),
             "required_bom_if_non_ascii": sorted(REQUIRED_BOM_IF_NON_ASCII),
@@ -208,9 +310,12 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"扫描 {report['scanned_files']} 个文件；BOM 命中 {report['bom_hits_total']} 个"
             f"（{report['bom_hits_by_kind']}）；违规 {len(report['violations'])}"
+            f"；告警 {len(report['warnings'])}"
         )
         for item in report["violations"]:
             print(f"  VIOLATION {item['repo']}/{item['path']} ({item['kind']})")
+        for item in report["warnings"]:
+            print(f"  WARNING {item['repo']}/{item['path']} ({item['kind']})")
         print(f"契约校验: {'PASS' if report['pass'] else 'FAIL'}")
     return 0 if report["pass"] else 1
 
