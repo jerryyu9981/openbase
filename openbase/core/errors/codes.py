@@ -30,6 +30,9 @@ class ErrorCode(str, Enum):
     PARAM_NOT_FOUND = "PARAM_404"
     PARAM_INVALID = "PARAM_INVALID"
     PARAM_AGGREGATE_STEP_INVALID = "PARAM_AGGREGATE_STEP_INVALID"
+    # 需求 v1.1.0 AC-2.3 / AC-4.1：主体绑定 subject_type 非法、批量 >500 → 422
+    # （与 DPS 侧 Pydantic 校验语义对齐：请求已到达绑定语义层但字段取值非法）
+    PARAM_DPS_BINDING_INVALID = "PARAM_DPS_BINDING_INVALID"
     # 兼容别名：导出命中数超上限（> 10000）→ 与上同码（HTTP 400，detail 含 {matched, limit}）
     PARAM_EXPORT_LIMIT_EXCEEDED = "PARAM_400"
 
@@ -43,6 +46,8 @@ class ErrorCode(str, Enum):
     BIZ_CONFLICT = "BIZ_CONFLICT"
     BIZ_MODEL_QUOTA = "BIZ_MODEL_QUOTA"
     BIZ_AGGREGATE_PARTIAL_FAILURE = "BIZ_AGGREGATE_PARTIAL_FAILURE"
+    # 需求 v1.1.0 §5.3：DPS 主体绑定上游不可达 → 502（区别于上游业务错误透传）
+    BIZ_DPS_BINDING_UPSTREAM_ERROR = "BIZ_DPS_BINDING_UPSTREAM_ERROR"
 
     # ---- 权限（PERM_ 前缀，四维管理域） ----
     PERM_FORBIDDEN = "PERM_FORBIDDEN"
@@ -50,6 +55,8 @@ class ErrorCode(str, Enum):
     # `PERM_403`（原 AUTH_403 实现偏离设计，裁定「仅对齐 v1.4.6 面」）。历史遗留
     # PERM_FORBIDDEN / AUTH_403 保持现状，记入技术债务总表。
     PERM_403 = "PERM_403"
+    # 需求 v1.1.0 §5.3：DPS 主体绑定端点权限不足 → 403
+    PERM_DPS_BINDING_FORBIDDEN = "PERM_DPS_BINDING_FORBIDDEN"
     # E3-1 三权分立（G-02）：同一主体授予互斥职责 → 409（fail-closed）
     PERM_DUTY_CONFLICT = "PERM_DUTY_CONFLICT"
 
@@ -119,6 +126,7 @@ ERROR_HTTP_MAP: dict[ErrorCode, int] = {
     ErrorCode.PARAM_NOT_FOUND: 404,
     ErrorCode.PARAM_INVALID: 400,
     ErrorCode.PARAM_AGGREGATE_STEP_INVALID: 400,
+    ErrorCode.PARAM_DPS_BINDING_INVALID: 422,
     ErrorCode.BIZ_TENANT_EXISTS: 409,
     ErrorCode.BIZ_TENANT_NOT_FOUND: 404,
     ErrorCode.BIZ_USER_EXISTS: 409,
@@ -128,8 +136,10 @@ ERROR_HTTP_MAP: dict[ErrorCode, int] = {
     ErrorCode.BIZ_CONFLICT: 409,
     ErrorCode.BIZ_MODEL_QUOTA: 402,
     ErrorCode.BIZ_AGGREGATE_PARTIAL_FAILURE: 200,
+    ErrorCode.BIZ_DPS_BINDING_UPSTREAM_ERROR: 502,
     ErrorCode.PERM_FORBIDDEN: 403,
     ErrorCode.PERM_403: 403,
+    ErrorCode.PERM_DPS_BINDING_FORBIDDEN: 403,
     ErrorCode.PERM_DUTY_CONFLICT: 409,
     # P2-1 协议头/信任链
     ErrorCode.PERM_UNTRUSTED_IDENTITY_HEADER: 403,

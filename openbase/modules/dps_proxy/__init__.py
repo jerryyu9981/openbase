@@ -32,6 +32,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import time
 import uuid
 from typing import Any
@@ -40,9 +41,11 @@ from urllib.parse import quote
 import httpx
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 from openbase.core.deps.auth import get_current_user
 from openbase.core.errors import BaseError, ErrorCode
+from openbase.modules.auth.rbac import require_permission
 from openbase.modules.dps_proxy.candidate_store import (
     latest_batch,
     list_by_batch,
@@ -2669,5 +2672,366 @@ async def dps_annotation_adapter_generate(
         json_body=payload,
         params=_forward_query_params(request),
         headers=headers,
+        request=request,
+    )
+
+
+# ---------------------------------------------------------------------------
+# DPS 主体↔person 绑定管理代理（需求 OpenBase-REQ-BIND-PROXY-v1.1.0）
+#
+# - 5 端点 1:1 代理 DPS ``/api/v2/subject-bindings``（需求 §5.1）；
+# - 读/写权限点分离：``dps:binding:read`` / ``dps:binding:manage``（§10-R1）；
+# - 身份头由 ``build_outbound_headers`` 统一装配，客户端自报身份头不生效（AC-5.2）；
+# - 写操作审计 fail-closed：审计通道不可用 → 503 ``SYS_503``，不产生上游写（G3）。
+# ---------------------------------------------------------------------------
+
+DPS_SUBJECT_BINDINGS_PATH = "/api/v2/subject-bindings"
+MAX_BINDING_BATCH_SIZE = 500
+VALID_SUBJECT_TYPES = frozenset({"user", "agent"})
+
+ACTION_BINDING_CREATE = "dps.binding.create"
+ACTION_BINDING_UPDATE = "dps.binding.update"
+ACTION_BINDING_DELETE = "dps.binding.delete"
+ACTION_BINDING_BATCH = "dps.binding.batch"
+BINDING_AUDIT_RESOURCE = "dps:subject_bindings"
+ENV_AUDIT_DB_PERSIST = "OPENBASE_AUDIT_DB_PERSIST"
+
+
+class SubjectBindingCreateRequest(BaseModel):
+    """创建绑定请求体（对齐 DPS ``SubjectBindingCreate`` 契约）."""
+
+    subject_id: str = Field(..., min_length=1, max_length=128)
+    person_id: str = Field(..., min_length=1, max_length=100)
+    subject_type: str = Field("agent", max_length=16)
+    relation: str = Field("manager")
+    source: str = Field("manual")
+    external_ref: str | None = Field(None, max_length=200)
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class SubjectBindingPatchRequest(BaseModel):
+    """更新绑定请求体（relation / status 至少一项，由上游校验）."""
+
+    relation: str | None = None
+    status: str | None = None
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class SubjectBindingBatchItem(BaseModel):
+    """批量覆盖条目（对齐 DPS ``SubjectBindingBatchItem``）."""
+
+    person_id: str = Field(..., min_length=1, max_length=100)
+    relation: str = Field("self")
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class SubjectBindingBatchRequest(BaseModel):
+    """批量覆盖请求体（单次 ≤500，超限由本仓显式返回 422）."""
+
+    subject_id: str = Field(..., min_length=1, max_length=128)
+    subject_type: str = Field("agent", max_length=16)
+    source: str = Field("auto")
+    bindings: list[SubjectBindingBatchItem]
+
+    model_config = ConfigDict(extra="ignore")
+
+
+def _binding_tenant(user: dict) -> str:
+    """审计用租户（tenant_code 优先，其次 tenant_id；空串表示未绑定）."""
+    return str(user.get("tenant_code") or user.get("tenant_id") or "")
+
+
+def _validate_subject_type(value: str) -> str:
+    """校验 subject_type ∈ {user, agent}，非法 → 422 ``PARAM_DPS_BINDING_INVALID``."""
+    normalized = str(value or "").strip()
+    if normalized not in VALID_SUBJECT_TYPES:
+        raise BaseError(
+            ErrorCode.PARAM_DPS_BINDING_INVALID,
+            "invalid subject_type",
+            detail=[
+                {
+                    "field": "subject_type",
+                    "msg": "must be one of: user, agent",
+                    "input": value,
+                }
+            ],
+        )
+    return normalized
+
+
+def _validate_batch_size(count: int) -> None:
+    """校验批量条目数 ≤500，超限 → 422 ``PARAM_DPS_BINDING_INVALID``（AC-4.1）."""
+    if count > MAX_BINDING_BATCH_SIZE:
+        raise BaseError(
+            ErrorCode.PARAM_DPS_BINDING_INVALID,
+            "subject binding batch exceeds limit",
+            detail=[
+                {
+                    "field": "bindings",
+                    "msg": f"max {MAX_BINDING_BATCH_SIZE} items",
+                    "input": count,
+                }
+            ],
+        )
+
+
+async def _record_binding_audit(
+    *,
+    action: str,
+    user: dict,
+    request: Request,
+    detail: dict[str, Any],
+) -> None:
+    """写主体绑定审计（fail-closed：通道不可用即拒绝写操作）.
+
+    审计通道显式关闭（``OPENBASE_AUDIT_DB_PERSIST=0``）或落库失败时抛
+    ``SYS_SOURCE_UNAVAILABLE``（503，``detail.source=audit_db``），调用方不得继续
+    转发上游——保证「写操作 ⇔ 审计留痕」不变式（需求 G3 / §6）。
+    """
+    if os.getenv(ENV_AUDIT_DB_PERSIST, "1") == "0":
+        raise BaseError(
+            ErrorCode.SYS_SOURCE_UNAVAILABLE,
+            "subject binding audit unavailable",
+            detail={"source": "audit_db", "reason": "audit persist disabled"},
+        )
+
+    request_id = getattr(request.state, "request_id", None) or f"req-{uuid.uuid4().hex[:12]}"
+    operator_text = str(user.get("id")) if user.get("id") is not None else ""
+    resource_id = str(detail.get("binding_id") or detail.get("subject_id") or "")[:64]
+    try:
+        from openbase.core.db.session import get_session_factory
+        from openbase.core.models import AuditLog
+
+        async with get_session_factory()() as session:
+            session.add(
+                AuditLog(
+                    user_id=int(operator_text) if operator_text.isdigit() else None,
+                    tenant_id=None,
+                    action=action,
+                    resource=BINDING_AUDIT_RESOURCE,
+                    resource_id=resource_id or None,
+                    request_id=request_id,
+                    detail=detail,
+                )
+            )
+            await session.commit()
+    except Exception as exc:  # noqa: BLE001 - 统一转为数据源不可用（拒绝写操作）
+        logger.warning(
+            "dps binding audit persist failed; write rejected",
+            extra={"action": action, "request_id": request_id},
+        )
+        raise BaseError(
+            ErrorCode.SYS_SOURCE_UNAVAILABLE,
+            "subject binding audit unavailable",
+            detail={"source": "audit_db", "reason": "audit persist failed"},
+        ) from exc
+
+
+async def _forward_binding(
+    method: str,
+    upstream_path: str,
+    *,
+    payload: dict[str, Any] | None = None,
+    params: dict[str, Any] | None = None,
+    headers: dict[str, str],
+    request: Request,
+) -> JSONResponse:
+    """转发绑定请求；上游不可达统一映射 ``BIZ_DPS_BINDING_UPSTREAM_ERROR``.
+
+    POST 创建成功时按本仓契约返回 201（AC-2.1）；上游业务错误（409/404/400 等）
+    仍由 :func:`_adapt_response` 原样透传状态码与错误体（§5.3）。
+    """
+    try:
+        response = await _forward(
+            method,
+            upstream_path,
+            json_body=payload,
+            params=params,
+            headers=headers,
+            request=request,
+        )
+    except BaseError as exc:
+        if exc.code == ErrorCode.SYS_UPSTREAM_ERROR:
+            raise BaseError(
+                ErrorCode.BIZ_DPS_BINDING_UPSTREAM_ERROR,
+                "DPS subject binding upstream error",
+                detail={"path": upstream_path},
+            ) from exc
+        raise
+    if method == "POST" and response.status_code == 200:
+        response.status_code = 201
+    return response
+
+
+@router.put("/subject-bindings/batch")
+async def dps_subject_bindings_batch(
+    payload: SubjectBindingBatchRequest,
+    request: Request,
+    user: dict = Depends(
+        require_permission(
+            "dps:binding:manage", error_code=ErrorCode.PERM_DPS_BINDING_FORBIDDEN
+        )
+    ),
+) -> JSONResponse:
+    """批量覆盖绑定（PUT /api/v2/subject-bindings/batch，AC-4.x）.
+
+    ``manual`` 不被 ``auto`` 覆盖、整批事务回滚均由上游保证；本仓仅做主体类型与
+    批量上限边界校验并强制写前审计。
+    """
+    subject_type = _validate_subject_type(payload.subject_type)
+    _validate_batch_size(len(payload.bindings))
+    body = payload.model_dump()
+    body["subject_type"] = subject_type
+    await _record_binding_audit(
+        action=ACTION_BINDING_BATCH,
+        user=user,
+        request=request,
+        detail={
+            "tenant_id": _binding_tenant(user),
+            "subject_id": payload.subject_id,
+            "subject_type": subject_type,
+            "source": payload.source,
+            "count": len(payload.bindings),
+            "action": "batch",
+        },
+    )
+    return await _forward_binding(
+        "PUT",
+        f"{DPS_SUBJECT_BINDINGS_PATH}/batch",
+        payload=body,
+        headers=_build_identity_headers(user, request),
+        request=request,
+    )
+
+
+@router.get("/subject-bindings")
+async def dps_subject_bindings_list(
+    request: Request,
+    subject_id: str | None = Query(None),
+    person_id: str | None = Query(None),
+    user: dict = Depends(
+        require_permission(
+            "dps:binding:read", error_code=ErrorCode.PERM_DPS_BINDING_FORBIDDEN
+        )
+    ),
+) -> JSONResponse:
+    """查询绑定（GET /api/v2/subject-bindings，AC-1.1/1.2）.
+
+    租户由认证上下文强制注入（客户端自报 ``X-Tenant-ID`` 不采信），跨租户绑定在
+    上游按租户过滤后不可见（AC-5.1：404 不泄露存在性）。
+    """
+    params: dict[str, Any] = {}
+    if subject_id:
+        params["subject_id"] = subject_id
+    if person_id:
+        params["person_id"] = person_id
+    return await _forward_binding(
+        "GET",
+        DPS_SUBJECT_BINDINGS_PATH,
+        params=params or None,
+        headers=_build_identity_headers(user, request),
+        request=request,
+    )
+
+
+@router.post("/subject-bindings")
+async def dps_subject_bindings_create(
+    payload: SubjectBindingCreateRequest,
+    request: Request,
+    user: dict = Depends(
+        require_permission(
+            "dps:binding:manage", error_code=ErrorCode.PERM_DPS_BINDING_FORBIDDEN
+        )
+    ),
+) -> JSONResponse:
+    """创建绑定（POST /api/v2/subject-bindings，AC-2.x；成功返回 201）."""
+    subject_type = _validate_subject_type(payload.subject_type)
+    body = payload.model_dump(exclude_none=True)
+    body["subject_type"] = subject_type
+    await _record_binding_audit(
+        action=ACTION_BINDING_CREATE,
+        user=user,
+        request=request,
+        detail={
+            "tenant_id": _binding_tenant(user),
+            "subject_id": payload.subject_id,
+            "subject_type": subject_type,
+            "person_id": payload.person_id,
+            "relation": payload.relation,
+            "source": payload.source,
+            "action": "create",
+        },
+    )
+    return await _forward_binding(
+        "POST",
+        DPS_SUBJECT_BINDINGS_PATH,
+        payload=body,
+        headers=_build_identity_headers(user, request),
+        request=request,
+    )
+
+
+@router.patch("/subject-bindings/{binding_id}")
+async def dps_subject_bindings_patch(
+    binding_id: str,
+    payload: SubjectBindingPatchRequest,
+    request: Request,
+    user: dict = Depends(
+        require_permission(
+            "dps:binding:manage", error_code=ErrorCode.PERM_DPS_BINDING_FORBIDDEN
+        )
+    ),
+) -> JSONResponse:
+    """修改绑定 relation / status（PATCH /api/v2/subject-bindings/{id}，AC-3.1）."""
+    body = payload.model_dump(exclude_unset=True)
+    await _record_binding_audit(
+        action=ACTION_BINDING_UPDATE,
+        user=user,
+        request=request,
+        detail={
+            "tenant_id": _binding_tenant(user),
+            "binding_id": binding_id,
+            "relation": body.get("relation"),
+            "status": body.get("status"),
+            "action": "update",
+        },
+    )
+    return await _forward_binding(
+        "PATCH",
+        f"{DPS_SUBJECT_BINDINGS_PATH}/{quote(binding_id, safe='')}",
+        payload=body,
+        headers=_build_identity_headers(user, request),
+        request=request,
+    )
+
+
+@router.delete("/subject-bindings/{binding_id}")
+async def dps_subject_bindings_delete(
+    binding_id: str,
+    request: Request,
+    user: dict = Depends(
+        require_permission(
+            "dps:binding:manage", error_code=ErrorCode.PERM_DPS_BINDING_FORBIDDEN
+        )
+    ),
+) -> JSONResponse:
+    """软解绑（DELETE /api/v2/subject-bindings/{id}，AC-3.2；上游置 inactive）."""
+    await _record_binding_audit(
+        action=ACTION_BINDING_DELETE,
+        user=user,
+        request=request,
+        detail={
+            "tenant_id": _binding_tenant(user),
+            "binding_id": binding_id,
+            "action": "delete",
+        },
+    )
+    return await _forward_binding(
+        "DELETE",
+        f"{DPS_SUBJECT_BINDINGS_PATH}/{quote(binding_id, safe='')}",
+        headers=_build_identity_headers(user, request),
         request=request,
     )

@@ -240,6 +240,32 @@ async def init_database(engine: AsyncEngine, schema: str = "openbase") -> None:
                 f"WHERE rp.role_id = r.id AND rp.permission_id = p.id)"
             )
         )
+        # DPS 主体绑定代理权限点种子（需求 v1.1.0 §10-R1）：
+        # dps:binding:read（GET 绑定查询）/ dps:binding:manage（增删改与批量覆盖）。
+        # 授权口径同 auth:api-keys:*：org_admin 获授读写（绑定关系属授权元数据，
+        # 不向 user/viewer 外扩）；admin 持 '*' 通配。
+        for _code, _name, _module in (
+            ("dps:binding:read", "画像绑定查看", "dps"),
+            ("dps:binding:manage", "画像绑定管理", "dps"),
+        ):
+            await conn.execute(
+                text(
+                    f"INSERT INTO {schema}.permissions "
+                    "(code, name, module, type, created_at, updated_at) "
+                    "SELECT :code, :name, :module, 1, now(), now() "
+                    f"WHERE NOT EXISTS (SELECT 1 FROM {schema}.permissions WHERE code = :code)"
+                ).bindparams(code=_code, name=_name, module=_module)
+            )
+        await conn.execute(
+            text(
+                f"INSERT INTO {schema}.role_permission (role_id, permission_id) "
+                f"SELECT r.id, p.id FROM {schema}.roles r, {schema}.permissions p "
+                f"WHERE r.code = 'org_admin' AND p.code IN "
+                "('dps:binding:read','dps:binding:manage') "
+                f"AND NOT EXISTS (SELECT 1 FROM {schema}.role_permission rp "
+                f"WHERE rp.role_id = r.id AND rp.permission_id = p.id)"
+            )
+        )
         # U1 统一身份收口（RA-01/OB-1）：identity 面权限点种子（幂等）。
         # 仅登记权限行；分配面：admin 持 '*' 通配，其余角色由 identity/lifecycle 授权显式分配。
         for _code, _name in (

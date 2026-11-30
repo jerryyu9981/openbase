@@ -236,3 +236,51 @@ def test_init_database_grants_log_and_module_permissions_to_org_admin(monkeypatc
         "log:read" in sql or "module:manage" in sql for sql in parameterized_grants
     ), "user/viewer 不得持有 log:read / module:manage"
 
+
+# ---- DPS 主体绑定代理权限点补种（需求 v1.1.0 §10-R1） ----
+
+DPS_BINDING_PERMISSIONS: tuple[tuple[str, str], ...] = (
+    ("dps:binding:read", "dps"),
+    ("dps:binding:manage", "dps"),
+)
+
+
+def test_init_database_seeds_dps_binding_permissions(monkeypatch):
+    """``dps:binding:read`` / ``dps:binding:manage`` 入库（幂等，module=dps）."""
+    statements = _capture_init_statements(monkeypatch)
+    permission_rows = {
+        params["code"]: (sql, params)
+        for sql, params in statements
+        if "INSERT INTO openbase.permissions" in sql and params.get("code")
+    }
+    for code, module in DPS_BINDING_PERMISSIONS:
+        assert code in permission_rows, f"权限种子缺失: {code}"
+        sql, params = permission_rows[code]
+        assert params["module"] == module, f"{code} 的 module 归属错误: {params['module']}"
+        assert params["name"], f"{code} 缺少名称"
+        assert "WHERE NOT EXISTS (SELECT 1 FROM openbase.permissions WHERE code = :code)" in sql
+
+
+def test_init_database_grants_dps_binding_permissions_to_org_admin(monkeypatch):
+    """授权口径：org_admin 获读/写两权限；user/viewer 不授（与 api-keys 口径一致）."""
+    statements = _capture_init_statements(monkeypatch)
+    role_permission_sql = [
+        sql for sql, _ in statements if "INSERT INTO openbase.role_permission" in sql
+    ]
+
+    org_admin_grant = [
+        sql
+        for sql in role_permission_sql
+        if "r.code = 'org_admin'" in sql
+        and "'dps:binding:read'" in sql
+        and "'dps:binding:manage'" in sql
+    ]
+    assert org_admin_grant, "org_admin 未获得 dps:binding:read / dps:binding:manage 授权"
+    assert all("AND NOT EXISTS" in sql for sql in org_admin_grant), "授权须幂等"
+
+    parameterized_grants = [sql for sql in role_permission_sql if "r.code = :role" in sql]
+    assert not any(
+        "dps:binding:read" in sql or "dps:binding:manage" in sql
+        for sql in parameterized_grants
+    ), "user/viewer 不得持有 dps:binding:* 权限"
+
