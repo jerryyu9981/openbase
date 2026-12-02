@@ -986,7 +986,9 @@ $services = @(
         Port    = 8030
         Detach  = $true
         Cwd     = 'D:\Trae CN\myproject\Dev\DPS'
-        Command = 'python'
+        # DPS 依赖 OpenRAG .venv3（asyncpg/aiosqlite/pypinyin 等经 cross-libs.pth 注入）；
+        # 固定解释器路径，避免 PATH / 候选链漂移导致启动到错误 Python。
+        Command = 'D:\Trae CN\myproject\Dev\OpenRAG\.venv3\python.exe'
         Args    = @('-m', 'uvicorn', 'rest_api.app:app', '--app-dir', 'src', '--host', '127.0.0.1', '--port', '8030')
         # 强制共享 PostgreSQL（不使用 SQLite）：DATABASE_URL ← 共享 .env.shared-infra 的
         # POSTGRES_URL（上方第 49-60 行已注入进程环境，子进程继承）；
