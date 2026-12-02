@@ -197,8 +197,8 @@ async function send() {
   // 批次 4 R7：携带「推理设置」中的上下文裁剪策略（未配置则不传，走后端默认）
   const contextPolicy = loadContextPolicy()
   if (contextPolicy) payload.context_policy = contextPolicy
+  let received = ''
   try {
-    let received = ''
     await llmApi.sendChatStream(payload, (evt) => {
       if (evt.event === 'chunk' && evt.data) {
         const delta = parseDelta(evt.data)
@@ -234,7 +234,11 @@ async function send() {
       messages.value.push({ role: 'assistant', content: '（未收到模型回复，请检查模型可用性与上游连通性）' })
     }
   } catch (err) {
-    errorMessage.value = `对话失败：${(err as Error).message || '网络错误'}`
+    const message = (err as Error).message || '网络错误'
+    // 流被中断但已收到部分内容时保留内容，避免整条对话失败
+    errorMessage.value = received
+      ? `连接中断（已保留已接收内容）：${message}`
+      : `对话失败：${message}`
   } finally {
     streaming.value = false
   }

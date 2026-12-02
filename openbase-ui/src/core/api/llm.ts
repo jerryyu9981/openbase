@@ -6,7 +6,7 @@
  * v1.4.8 D2 / R-396：请求体新增**可选** `session_id`（会话标识），由 `@/core/session`
  * 统一注入（缺省取当前会话标识，显式传入优先），使编排侧会话轴与回写记账按会话对齐。
  */
-import { http } from '@/core/api/http'
+import { http, resolveTestCaseHeaders, tokenStore } from '@/core/api/http'
 import { withSessionId } from '@/core/session'
 import type { ContextMeta, ContextPolicy } from '@/core/contextPolicy'
 
@@ -144,13 +144,31 @@ export const llmApi = {
     payload: ChatStreamPayload,
     onEvent: (evt: SseEvent) => void,
   ): Promise<void> {
-    const resp = await http.post<ReadableStream<Uint8Array>>(
-      '/llm-proxy/chat/stream',
-      { ...withSessionId(payload), stream: true },
-      { responseType: 'stream', timeout: 120000, adapter: 'fetch' },
-    )
-    if (resp.data && typeof resp.data.getReader === 'function') {
-      await parseSseStream(resp.data, onEvent)
+    // 直连 fetch 消费 SSE：规避 axios fetch adapter 在 stream 模式下
+    // 因内部 signal/timeout 绑定 response.body 而在浏览器侧抛 `BodyStreamBuffer was aborted`
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...resolveTestCaseHeaders(typeof window !== 'undefined' ? window.location.search : ''),
+    }
+    const accessToken = tokenStore.access
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+    const response = await fetch('/api/v1/llm-proxy/chat/stream', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...withSessionId(payload), stream: true }),
+    })
+    if (!response.ok) {
+      let detail = ''
+      try {
+        detail = (await response.text()).slice(0, 200)
+      } catch {
+        // 响应体不可读时仅保留状态码
+      }
+      throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ''}`)
+    }
+    if (response.body) {
+      await parseSseStream(response.body, onEvent)
       return
     }
     // 非流式兜底（上游降级非流式时）
