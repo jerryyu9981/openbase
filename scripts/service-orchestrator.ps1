@@ -11,7 +11,11 @@
 #
 # 服务/端口/依赖清单（单一事实源）：doc/design/OpenBase-多系统端口统筹方案-v1.0.0.md
 #   8000 OpenBase（固定） | 8001 OpenLLM | 8010 OpenRAG | 8020 OpenMemory
-#   8030 DPS | 5173 统一前端 | 5432 PG / 6333 Qdrant / 6380 Redis（公共基础设施）
+#   8030 DPS | 5166 OpenBase 前端 | 5432 PG / 6333 Qdrant / 6380 Redis（公共基础设施）
+#
+# 前端端口分配约定（固定分配，启用 strictPort，禁止 Vite 自动递增）：
+#   基础设施前端：从 5166 起依次向上（OpenBase=5166，后续 5167/5168...）
+#   Agent 前端：从 5173 起依次向上（RingBot=5173，后续 5174/5175...）
 #
 # 用法示例：
 #   .\scripts\service-orchestrator.ps1 -Action start
@@ -1061,20 +1065,21 @@ $services = @(
     },
     @{
         Name    = 'frontend'
-        Port    = 5173
+        Port    = 5166
         # 冷启动实测约 26s（vite 依赖预构建），健康等待放宽到 120s
         HealthWait = 120
         Cwd     = 'D:\Trae CN\myproject\Dev\OpenBase\openbase-ui'
         # 直调 vite（node + vite.js）：`npm.cmd run dev` 在 WMI/Start-Process 下会静默退出（实测 exit 1）
         Command = 'node'
-        Args    = @('node_modules\vite\bin\vite.js', '--host', '127.0.0.1', '--port', '5173')
+        Args    = @('node_modules\vite\bin\vite.js', '--host', '::', '--port', '5166', '--strictPort')
         # 走查 v1.0.0 提示项修复：以 WMI 脱离当前会话启动，规避沙箱 Job Object
         # kill-on-close 导致子进程（vite）随编排器会话结束被回收。
         Detach  = $true
         Env     = @{}
-        # vite dev 默认仅绑定 IPv6 回环 ::1，须用 localhost 访问（127.0.0.1 不通）
-        Health  = @('http://localhost:5173/')
-        CheckBase = 'http://localhost:5173'
+        # `--host ::` 为 IPv6 通配，Windows 双栈默认接受 IPv4-mapped，使 127.0.0.1 与 localhost(::1) 均可访问；
+        # 若仅绑 127.0.0.1，浏览器访问 localhost 会优先走 ::1 连接失败（net::ERR_ABORTED）。
+        Health  = @('http://localhost:5166/')
+        CheckBase = 'http://localhost:5166'
         Depends = @('openbase')
         DepType = 'hard'
         Desc    = '统一前端（vite dev，proxy → 8000）'

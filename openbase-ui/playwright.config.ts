@@ -2,7 +2,7 @@
  * S6-T5-2 Playwright 配置（设计草案 §2.5 E2E 证据链 / §4.5 / Q-FE-4b）
  *
  * - 关键页清单同源：`tests/e2e/fixtures/key-pages.json`（Q-S6-D6）
- * - 入口：`OPENBASE_BASE_URL`（nginx 同域 `/ui/` + `/api/` 或 gateway）；默认 dev 5173 仅为本地默认值
+ * - 入口：`OPENBASE_BASE_URL`（nginx 同域 `/ui/` + `/api/` 或 gateway）；默认 dev 5166 仅为本地默认值
  * - 证据归档：`doc/test/evidence/s6/ui-e2e/`（result JSON / HTML report / 失败截图与 trace），
  *   统一落 `doc/test/evidence/**`，不使用其余临时输出目录
  *
@@ -31,7 +31,7 @@ export default defineConfig({
   ],
   outputDir: `${EVIDENCE_DIR}/artifacts`,
   use: {
-    baseURL: process.env.OPENBASE_BASE_URL || 'http://127.0.0.1:5173',
+    baseURL: process.env.OPENBASE_BASE_URL || 'http://127.0.0.1:5166',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',

@@ -2,7 +2,7 @@
 // 用法：node doc/tmp/check_page.mjs <path> [selector]
 import { chromium } from 'playwright'
 
-const BASE = process.env.OPENBASE_BASE_URL || 'http://127.0.0.1:5173'
+const BASE = process.env.OPENBASE_BASE_URL || 'http://127.0.0.1:5166'
 const TOKEN = process.env.OPENBASE_ACCESS_TOKEN || ''
 const target = process.argv[2]
 const selector = process.argv[3] || ''

@@ -21,7 +21,7 @@
  *   node scripts/ui_e2e_all_services.mjs --shots ../doc/test/evidence/ui-preview
  *
  * 环境变量：
- *   OPENBASE_BASE_URL      前端地址（vite 仅监听 IPv6 回环，须用 http://localhost:5173）
+ *   OPENBASE_BASE_URL      前端地址（vite 仅监听 IPv6 回环，须用 http://localhost:5166）
  *   OPENBASE_ACCESS_TOKEN  登录态（与 E2E 同键 ob_access_token）
  *   OPENBASE_REFRESH_TOKEN 可选
  */
@@ -29,7 +29,7 @@ import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
-const BASE_URL = process.env.OPENBASE_BASE_URL || 'http://localhost:5173'
+const BASE_URL = process.env.OPENBASE_BASE_URL || 'http://localhost:5166'
 const ACCESS_TOKEN = process.env.OPENBASE_ACCESS_TOKEN || ''
 const REFRESH_TOKEN = process.env.OPENBASE_REFRESH_TOKEN || ''
 const DEFAULT_OUT = '../doc/test/evidence/s6/ui-e2e-all-services.json'

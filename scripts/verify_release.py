@@ -9,7 +9,7 @@
 
     python scripts/verify_release.py --base-url http://127.0.0.1:8010
     python scripts/verify_release.py --base-url http://127.0.0.1:8766 --expected-version 1.4.7 --json out.json
-    python scripts/verify_release.py --base-url http://127.0.0.1:8766 --username admin --password *** --ui-url http://127.0.0.1:5173
+    python scripts/verify_release.py --base-url http://127.0.0.1:8766 --username admin --password *** --ui-url http://127.0.0.1:5166
 
 退出码：``0`` = 无 FAIL（WARN / INFO 允许）；``1`` = 存在 FAIL（须停止切流或触发回滚）。
 """
@@ -230,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--expected-version", default="", help="期望版本（比对 info.version，不一致为 WARN）")
     parser.add_argument("--username", default="", help="可选：登录成功路径验证的用户名")
     parser.add_argument("--password", default="", help="可选：登录成功路径验证的密码（勿写入文档）")
-    parser.add_argument("--ui-url", default="", help="可选：前端地址（如 http://127.0.0.1:5173）")
+    parser.add_argument("--ui-url", default="", help="可选：前端地址（如 http://127.0.0.1:5166）")
     parser.add_argument("--timeout", type=float, default=10.0, help="单请求超时（秒）")
     parser.add_argument("--json", default="", help="可选：将结果写入 JSON 证据文件")
     parser.add_argument("--config", default=str(PROJECT_CONFIG), help="发布基线配置路径")

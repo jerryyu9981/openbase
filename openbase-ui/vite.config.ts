@@ -42,11 +42,13 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: 5166,
+    strictPort: true,
     proxy: apiProxy,
   },
   preview: {
-    port: 5173,
+    port: 5166,
+    strictPort: true,
     proxy: apiProxy,
   },
   test: {
