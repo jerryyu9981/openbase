@@ -1379,12 +1379,23 @@ function Start-DetachedProcess {
         $val = ([string]$Svc.Env[$key]) -replace "'", "''"
         $lines += "`$env:$key = '$val'"
     }
-    $quotedArgs = ($Svc.Args | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ' '
-    $lines += "& '$($Svc.Command)' $quotedArgs 1>'$($LogTarget.Out)' 2>'$($LogTarget.Err)'"
+    # 2026-11-24：壳内改用 Start-Process 后台启动并立即返回，避免壳前台驻留长期占用可见控制台窗口；
+    # 重定向 stdout/stderr 使服务不继承壳的控制台，壳退出后服务独立存活（Windows 无子进程随父死亡语义）。
+    # Windows 命令行引号：含空格的参数须显式用双引号包裹（Start-Process 不会自动加引号，
+    # 否则如 `D:\Trae CN\...` 这类含空格路径会被子进程参数解析器拆断）。
+    $argLine = (($Svc.Args | ForEach-Object { if ($_ -match '\s') { '"' + ($_ -replace '"', '\"') + '"' } else { "$_" } }) -join ' ')
+    $argLineEscaped = ($argLine -replace "'", "''")
+    $commandEscaped = ($Svc.Command -replace "'", "''")
+    $cwdEscaped = ($Svc.Cwd -replace "'", "''")
+    $outEscaped = ($LogTarget.Out -replace "'", "''")
+    $errEscaped = ($LogTarget.Err -replace "'", "''")
+    $lines += "`$null = Start-Process -FilePath '$commandEscaped' -ArgumentList '$argLineEscaped' -WorkingDirectory '$cwdEscaped' -RedirectStandardOutput '$outEscaped' -RedirectStandardError '$errEscaped' -WindowStyle Hidden -PassThru"
     $inner = $lines -join "`n"
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
     $psExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $startCmd = "`"$psExe`" -NoProfile -NonInteractive -EncodedCommand $encoded"
+    # 2026-11-24：-WindowStyle Hidden 让壳自身控制台窗口不可见；壳内 Start-Process 启动服务后即退出。
+    # 注：WMI Create 传 Win32_ProcessStartup(CREATE_NO_WINDOW) 在本机返回 ReturnValue=21(Invalid Parameter)，故改用此方式。
+    $startCmd = "`"$psExe`" -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encoded"
     $result = ([wmiclass]"\\.\root\cimv2:Win32_Process").Create($startCmd)
     if ($result.ReturnValue -ne 0) {
         throw ("Win32_Process.Create 失败，ReturnValue={0}" -f $result.ReturnValue)
