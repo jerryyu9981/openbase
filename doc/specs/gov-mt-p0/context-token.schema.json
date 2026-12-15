@@ -1,0 +1,101 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://openbase.local/schemas/context-token-v1.json",
+  "title": "OpenBase Context Token Claims",
+  "description": "政务多租户上下文令牌 claims 契约（ctx-jwt-v1）",
+  "type": "object",
+  "required": [
+    "iss",
+    "sub",
+    "aud",
+    "tenant_code",
+    "scope",
+    "jti",
+    "iat",
+    "exp",
+    "contract_version"
+  ],
+  "properties": {
+    "iss": {
+      "type": "string",
+      "const": "openbase"
+    },
+    "sub": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aud": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["dps", "openmemory", "openrag", "openllm"]
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["dps", "openmemory", "openrag", "openllm"]
+          }
+        }
+      ]
+    },
+    "tenant_code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "agent_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "user_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "subject_ref": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9._-]+:.+$"
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "scope": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$"
+      }
+    },
+    "delegated": {
+      "type": "boolean"
+    },
+    "jti": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128
+    },
+    "iat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "contract_version": {
+      "type": "string",
+      "const": "ctx-jwt-v1"
+    }
+  },
+  "additionalProperties": true
+}

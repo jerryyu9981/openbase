@@ -1,0 +1,138 @@
+{
+  "contract": "gov-mt",
+  "contract_version": "ctx-jwt-v1",
+  "scope_version": "scope-v1",
+  "status": "approved",
+  "revision": "1.0.4",
+  "owner": "openbase",
+  "artifacts": {
+    "spec": "spec.md",
+    "switch_mapping": "switch-mapping.md",
+    "registration_flow": "registration-flow.md",
+    "token_schema": "context-token.schema.json",
+    "tasks": "tasks.md",
+    "signoff": "signoff.md"
+  },
+  "token": {
+    "type": "JWT",
+    "algorithms": ["RS256", "ES256"],
+    "issuer": "openbase",
+    "ttl_seconds": 300,
+    "clock_skew_seconds": 30,
+    "audiences": ["dps", "openmemory", "openrag", "openllm"],
+    "required_claims": [
+      "iss",
+      "sub",
+      "aud",
+      "tenant_code",
+      "scope",
+      "jti",
+      "iat",
+      "exp",
+      "contract_version"
+    ],
+    "optional_claims": ["agent_id", "user_id", "subject_ref", "session_id", "delegated"],
+    "claim_semantics": {
+      "iss": "fixed openbase",
+      "sub": "executing principal (user or agent)",
+      "aud": "target system; no wildcard",
+      "tenant_code": "tenant isolation key",
+      "agent_id": "required for agent calls",
+      "user_id": "required for user-level data; platform principal",
+      "subject_ref": "tenant-scoped stable data attribution key",
+      "session_id": "required for user-level memory",
+      "scope": "array of resource:action",
+      "jti": "unique token id for replay protection",
+      "iat": "issued-at epoch seconds",
+      "exp": "expiry epoch seconds",
+      "contract_version": "ctx-jwt-v1"
+    },
+    "replay_protection": {
+      "jti_cache_ttl_seconds_min": 300,
+      "jwks_cache_seconds": 300,
+      "revocation_list_ttl_seconds_max": 60
+    }
+  },
+  "headers": {
+    "authorization": "Bearer <token>",
+    "identity_headers": [
+      "X-Tenant-ID",
+      "X-Agent-Id",
+      "X-User-ID",
+      "X-Subject-ID",
+      "X-Subject-Ref"
+    ],
+    "rule": "claims are authoritative; headers must match claims; mismatch => 403"
+  },
+  "scopes": {
+    "dps": ["portrait:read", "portrait:write", "annotation:review"],
+    "openmemory": ["memory:read", "memory:write", "memory:forget"],
+    "openrag": ["collection:read", "collection:write", "retrieve:query"],
+    "openllm": ["model:invoke", "context:assemble"]
+  },
+  "error_codes": {
+    "AUTH_MISSING_TOKEN": {"http": 401, "message": "missing token"},
+    "AUTH_INVALID_TOKEN": {"http": 401, "message": "invalid token"},
+    "AUTH_TOKEN_EXPIRED": {"http": 401, "message": "token expired"},
+    "AUTH_TOKEN_REPLAYED": {"http": 401, "message": "token replayed"},
+    "AUTH_AUDIENCE_MISMATCH": {"http": 401, "message": "audience mismatch"},
+    "AUTH_MISSING_SCOPE": {"http": 401, "message": "missing tenant/agent/user/session scope"},
+    "PERM_CLAIM_MISMATCH": {"http": 403, "message": "claims and headers mismatch"},
+    "PERM_TENANT_MISMATCH": {"http": 403, "message": "tenant mismatch"},
+    "PERM_TENANT_UNKNOWN": {"http": 403, "message": "tenant not registered"},
+    "PERM_AGENT_MISMATCH": {"http": 403, "message": "agent mismatch"},
+    "PERM_SUBJECT_NOT_REGISTERED": {"http": 403, "message": "external subject not registered"},
+    "PERM_SCOPE_DENIED": {"http": 403, "message": "insufficient scope"},
+    "PERM_MASTER_WRITE_DENIED": {"http": 403, "message": "agent cannot write master profile"},
+    "PERM_IMMUTABLE_FIELD": {"http": 403, "message": "immutable field cannot be patched"},
+    "PERM_WRITE_PATH_FORBIDDEN": {"http": 403, "message": "direct write path forbidden"},
+    "BIZ_RESOURCE_NOT_FOUND": {"http": 404, "message": "resource not found in scope"}
+  },
+  "fail_closed": {
+    "openbase": {
+      "context_token_required": {"current": false, "target": true},
+      "allow_legacy_headers": {"current": true, "target": false}
+    },
+    "openllm": {
+      "allow_self_keys": {"current": true, "target": false},
+      "direct_writeback_allowed": {"current": true, "target": false},
+      "tenant_headers_enabled": {"current": false, "target": true, "note": "transitional"}
+    },
+    "dps": {
+      "tenant_context_required": {"current": false, "target": true},
+      "binding_mode": {"current": "off", "target": "enforce"},
+      "agent_master_write": {"current": "unrestricted", "target": false}
+    },
+    "openmemory": {
+      "allow_default_tenant": {"current": true, "target": false},
+      "require_user_id": {"current": false, "target": true, "note": "user-level data"},
+      "patch_agent_scope": {"current": "allowed", "target": "forbidden"}
+    },
+    "openrag": {
+      "tenant_registry_enforce": {"current": "observe", "target": true},
+      "agent_scope_required": {"current": false, "target": true}
+    }
+  },
+  "subject_ref": {
+    "format": "<org_code>:<normalized_phone>",
+    "purpose": "tenant-scoped stable data attribution key",
+    "grants_login": false,
+    "requires_registered_user": true,
+    "account_policy": "external_natural_person_must_register",
+    "dps_person_binding": "subject_person_binding",
+    "decisions": {
+      "q1_external_without_account": "not_allowed_must_register",
+      "q2_namespace": "<org_code>:<normalized_phone>",
+      "q3_phone_change": "keep_history_new_key",
+      "q4_cross_tenant_link": "deny_by_default"
+    }
+  },
+  "versions": {
+    "openbase": {"current": "1.8.0", "compat": "1.9.0", "close": "2.0.0", "feature": "2.1.0"},
+    "openllm": {"current": "2.19.1", "compat": "2.20.0", "close": "3.0.0", "feature": "3.1.0"},
+    "dps": {"current": "2.20.3", "compat": "2.21.0", "close": "3.0.0", "feature": "3.1.0"},
+    "openmemory": {"current": "7.3.2", "compat": "7.4.0", "close": "8.0.0", "feature": "8.1.0"},
+    "openrag": {"current": "1.9.5", "compat": "1.10.0", "close": "2.0.0", "feature": "2.1.0"},
+    "ringbot": {"current": "3.6.0", "compat": "3.7.0", "close": "3.7.x", "feature": "3.8.0/3.9.0"}
+  }
+}
