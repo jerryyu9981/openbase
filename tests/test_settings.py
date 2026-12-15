@@ -280,3 +280,52 @@ def test_dps_code_map_entries_parsing():
     }
     entries = Settings(dps_code_map=json.dumps({"schema_version": 1, "entries": [entry, "bad"]}))
     assert entries.dps_code_map_entries() == [entry]
+
+
+# ---- GOV-MT P1 上下文令牌策略（ctx-jwt-v1） ----
+
+
+def test_context_token_switch_defaults_compat_window():
+    """默认兼容期：required=false + allow_legacy_headers=true（P0 契约 current 值）."""
+    s = Settings()
+    assert s.context_token_required is False
+    assert s.allow_legacy_headers is True
+    assert s.context_token_tenant_registry == ""
+    assert s.context_token_jti_cache_ttl_seconds == 300
+
+
+def test_context_token_jti_cache_ttl_below_contract_rejected():
+    """jti 重放缓存 TTL 低于契约下限 300s → 拒绝启动（fail-fast）."""
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="300"):
+        Settings(context_token_jti_cache_ttl_seconds=299)
+
+
+def test_context_token_production_combo_rejected():
+    """生产 required=true 且 allow_legacy_headers=true（双通道放行）→ 拒绝启动."""
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="双通道"):
+        Settings(
+            env="production",
+            jwt_secret="x9kQ2vR8pLmN4cJ6tWzY3uEaFhG1sBd0iK5nM7qPrS",
+            enforce_token_version=True,
+            context_token_required=True,
+            allow_legacy_headers=True,
+        )
+
+
+def test_context_token_production_combo_closed_legacy_allowed():
+    """生产 required=true 且 allow_legacy_headers=false → 允许启动（收口态）."""
+    s = Settings(
+        env="production",
+        jwt_secret="x9kQ2vR8pLmN4cJ6tWzY3uEaFhG1sBd0iK5nM7qPrS",
+        enforce_token_version=True,
+        mcp_api_keys="",
+        mcp_api_key_hashes="a" * 64,
+        context_token_required=True,
+        allow_legacy_headers=False,
+    )
+    assert s.context_token_required is True
+    assert s.allow_legacy_headers is False

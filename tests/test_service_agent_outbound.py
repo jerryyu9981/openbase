@@ -250,7 +250,18 @@ def test_t5_5_all_proxy_write_routes_require_authn_dependency() -> None:
         memory_proxy_router_module.router,
         proxy_pkg.router,
     )
-    auth_deps = {"get_current_user", "get_proxy_identity"}
+    # 认证依赖白名单：
+    # - get_current_user / get_proxy_identity：标准用户 JWT 与 /proxy 双通道认证；
+    # - delegated_or_user：require_delegated_scope 工厂闭包（fail-closed）——委托令牌
+    #   严格校验 aud/scope/act，非委托令牌内部回退 get_current_user；
+    # - get_llm_identity：llm-proxy 身份依赖（fail-closed）——委托令牌校验
+    #   aud=PROXY_SOURCE_LLM + scope=llm:chat + act.sub/tenant，其余回退 get_current_user。
+    auth_deps = {
+        "get_current_user",
+        "get_proxy_identity",
+        "delegated_or_user",
+        "get_llm_identity",
+    }
     violations: list[str] = []
     scanned = 0
     for route in _iter_routes(*routers):

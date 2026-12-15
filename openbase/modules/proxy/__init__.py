@@ -21,6 +21,14 @@ from fastapi.responses import JSONResponse
 from openbase.core.deps.auth import get_proxy_identity
 from openbase.core.errors import BaseError, ErrorCode
 from openbase.core.models import AuditLog
+from openbase.modules.auth.context_tokens import (
+    CONTEXT_AUDIENCE_BY_SYSTEM,
+    CONTEXT_IDENTITY_HEADERS,
+    apply_context_claims_to_headers,
+    is_context_token,
+    strip_identity_headers,
+    verify_context_token,
+)
 from openbase.modules.protocol_headers import (
     HEADER_TENANT_ID,
     TARGET_SYSTEM_DPS,
@@ -200,6 +208,59 @@ def _inject_upstream_credentials(
 
 # K03 D-V6：匿名业务写（ob_k_ 服务 Key 写路径）白名单外的 HTTP 方法
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def _extract_context_token(request: Request) -> str | None:
+    """提取 JWT 形态 Bearer 载荷（服务 Key/委托凭据等非 JWT 形态返回 None）."""
+    authorization = request.headers.get("Authorization", "")
+    if authorization.startswith("Bearer "):
+        candidate = authorization.removeprefix("Bearer ").strip()
+        if is_context_token(candidate):
+            return candidate
+    return None
+
+
+def _enforce_context_token(request: Request, system: str, headers: dict[str, str]) -> None:
+    """P1-02（GOV-MT ctx-jwt-v1）：上下文令牌门禁 + claims 权威出站注入.
+
+    - 携带 ctx-jwt-v1 形态 Bearer → 验签（aud=目标系统），失败按契约抛
+      401/403；成功后剥除既有出站身份头并以 claims 派生头覆盖注入；
+    - 无 ctx 令牌且 ``context_token_required=true`` → 401 AUTH_MISSING_TOKEN；
+    - 无 ctx 令牌且 ``allow_legacy_headers=false`` → 剥除出站身份头（收口态）；
+    - 无 ctx 令牌且 ``allow_legacy_headers=true`` → 兼容期现状，身份头出现时
+      WARN 留痕（不静默放行）。
+    """
+    settings = get_settings()
+    token = _extract_context_token(request)
+    if token:
+        claims = verify_context_token(
+            token,
+            audience=CONTEXT_AUDIENCE_BY_SYSTEM.get(system, system),
+            headers=request.headers,
+            request_id=getattr(request.state, "request_id", None),
+        )
+        strip_identity_headers(headers)
+        apply_context_claims_to_headers(headers, claims)
+        return
+    if settings.context_token_required:
+        raise BaseError(ErrorCode.AUTH_MISSING_TOKEN, "missing token")
+    legacy_headers_present = any(
+        request.headers.get(header_name)
+        for header_name, _claim_name in CONTEXT_IDENTITY_HEADERS
+    )
+    if not settings.allow_legacy_headers:
+        strip_identity_headers(headers)
+        if legacy_headers_present:
+            logger.warning(
+                "legacy identity headers stripped (allow_legacy_headers=false)",
+                extra={"system": system, "path": request.url.path},
+            )
+        return
+    if legacy_headers_present:
+        logger.warning(
+            "legacy identity headers trusted without context token (compat window)",
+            extra={"system": system, "path": request.url.path},
+        )
 
 
 def _is_service_key_identity(identity: dict) -> bool:
@@ -434,6 +495,8 @@ async def proxy(
         extra_headers=headers,
         enforce_org_alias=settings.enforce_org_alias,
     )
+    # P1-02（GOV-MT ctx-jwt-v1）：上下文令牌门禁 + claims 权威头注入（可能抛 401/403）
+    _enforce_context_token(request, system, headers)
     headers = _inject_upstream_credentials(
         system, headers, request, is_service_key=is_service_key
     )

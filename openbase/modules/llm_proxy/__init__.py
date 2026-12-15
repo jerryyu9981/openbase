@@ -27,10 +27,23 @@ import httpx
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from openbase.core.db.session import get_db
 from openbase.core.deps.auth import get_current_user
 from openbase.core.errors import BaseError, ErrorCode
+from openbase.modules.auth.delegation_tokens import (
+    DELEGATION_AUDIENCE,
+    DELEGATION_SCOPE,
+    delegated_user_context,
+    delegation_scope_allows,
+    is_delegation_payload,
+)
 from openbase.modules.protocol_headers import (
+    HEADER_AGENT_ID,
+    HEADER_ORG_ID,
+    HEADER_SUBJECT_ID,
     HEADER_TENANT_ID,
+    HEADER_USER_ID,
+    HEADER_USER_ROLE,
     TARGET_SYSTEM_LLM,
     build_outbound_headers,
 )
@@ -49,6 +62,30 @@ router = APIRouter(prefix="/api/v1/llm-proxy", tags=["llm-proxy"])
 __version__ = "1.0.0"
 
 __all__ = ["router"]
+
+# 进程级共享 httpx 客户端：避免每个请求新建 AsyncClient 时同步加载系统证书库
+# （Windows 实测 270～330ms），该开销会直接叠加到 SSE routing 首包时延上。
+_shared_client: httpx.AsyncClient | None = None
+_shared_client_loop: Any = None
+
+
+async def _get_shared_client() -> httpx.AsyncClient:
+    """返回进程级共享客户端；事件循环变化时重建，避免跨 loop 复用连接。"""
+
+    global _shared_client, _shared_client_loop
+    import asyncio
+
+    loop = asyncio.get_running_loop()
+    if _shared_client is not None and _shared_client_loop is not loop:
+        try:
+            await _shared_client.aclose()
+        except Exception:  # noqa: BLE001 - 旧客户端关闭失败不影响主流程
+            pass
+        _shared_client = None
+    if _shared_client is None:
+        _shared_client = httpx.AsyncClient(timeout=httpx.Timeout(60.0))
+        _shared_client_loop = loop
+    return _shared_client
 
 
 def _now_iso() -> str:
@@ -196,6 +233,75 @@ def _with_context_meta(
     return JSONResponse(status_code=response.status_code, content=body)
 
 
+def _delegation_mode() -> str:
+    """当前委托身份透传模式（off/shadow/on；非法值回落 shadow 并告警）."""
+    raw = str(get_settings().llm_delegation_mode or "").strip().lower()
+    if raw in {"off", "shadow", "on"}:
+        return raw
+    logger.warning("invalid llm_delegation_mode; fallback to shadow", extra={"value": raw})
+    return "shadow"
+
+
+def _delegation_of(user: dict | None) -> dict | None:
+    """提取委托令牌上下文（非委托请求返回 None）."""
+    if not isinstance(user, dict):
+        return None
+    if user.get("auth_method") != "delegated-jwt":
+        return None
+    delegation = user.get("delegation")
+    return delegation if isinstance(delegation, dict) else {}
+
+
+def _principal_only(user: dict | None) -> dict | None:
+    """剥离委托块，仅保留执行主体（影子/关闭模式的实际转发身份）."""
+    if not isinstance(user, dict):
+        return user
+    return {
+        key: value
+        for key, value in user.items()
+        if key not in {"delegated", "on_behalf_of", "delegation"}
+    }
+
+
+def _expected_delegated_headers(user: dict) -> dict[str, str]:
+    """计算「若启用委托会写入」的身份头（影子模式仅记录，不实际使用）."""
+    delegated = user.get("delegated") or {}
+    subject = str(delegated.get("subject_id") or "")
+    tenant = str(delegated.get("tenant_code") or "")
+    role = str(delegated.get("role") or "")
+    actor = str(((user.get("delegation") or {}).get("act") or {}).get("sub") or "")
+    expected = {
+        HEADER_USER_ID: subject,
+        HEADER_TENANT_ID: tenant,
+        HEADER_ORG_ID: tenant,
+        HEADER_USER_ROLE: role,
+    }
+    if subject and tenant:
+        expected[HEADER_SUBJECT_ID] = f"{tenant}_{subject}"
+    if actor:
+        expected[HEADER_AGENT_ID] = actor
+    return expected
+
+
+def _log_delegation(user: dict, mode: str) -> None:
+    """记录委托命中：shadow 记录预期改写头，off 仅审计 claims."""
+    delegation = _delegation_of(user) or {}
+    act = (delegation.get("act") or {}).get("sub")
+    extra = {
+        "mode": mode,
+        "jti": delegation.get("jti"),
+        "act": act,
+        "subject": delegation.get("subject"),
+        "aud": delegation.get("aud"),
+        "call_session_id": delegation.get("call_session_id"),
+    }
+    if mode == "shadow":
+        extra["expected_headers"] = _expected_delegated_headers(user)
+        logger.info("llm-proxy delegation shadow (not applied)", extra=extra)
+    elif mode == "off":
+        logger.info("llm-proxy delegation ignored (mode=off)", extra=extra)
+
+
 def _build_upstream_headers(request: Request, user: dict | None) -> dict[str, str]:
     """构造转发上游的请求头（租户级 API Key Bearer + 外部身份归属注入）.
 
@@ -211,12 +317,24 @@ def _build_upstream_headers(request: Request, user: dict | None) -> dict[str, st
 
     G7 方案 ①（2026-10-19）：身份头装配完成后按出站 ``X-Tenant-ID`` 选择租户级
     API Key（``OPENBASE_LLM_API_KEYS_BY_TENANT``）；未配置/未命中回落全局 Key。
+
+    RB-DESIGN-IDENTITY-DELEGATION（P1）：委托令牌按 ``llm_delegation_mode`` 处理——
+    ``on`` 用委托 claims 派生身份头；``shadow`` 只记录预期改写结果；``off`` 仅审计。
+    后两者实际转发身份均为执行主体（服务），普通用户 JWT 路径完全不变。
     """
     api_key, _, _, _ = _upstream_config()
     settings = get_settings()
+    mode = _delegation_mode()
+    is_delegated = _delegation_of(user) is not None
+    # 仅委托令牌受模式影响；普通用户 JWT（含既有 on_behalf_of 委托块）原样透传。
+    if is_delegated and mode != "on":
+        effective_user = _principal_only(user)
+        _log_delegation(user or {}, mode)
+    else:
+        effective_user = user
     headers = build_outbound_headers(
         request,
-        user,
+        effective_user,
         target_system=TARGET_SYSTEM_LLM,
         extra_headers={
             "Content-Type": "application/json",
@@ -229,6 +347,64 @@ def _build_upstream_headers(request: Request, user: dict | None) -> dict[str, st
         f"Bearer {_select_llm_api_key(tenant_code, api_key)}"
     )
     return headers
+
+
+def _delegation_payload(request: Request) -> dict | None:
+    """从 Authorization 提取已验签的委托 claims（非委托令牌返回 None）."""
+    authorization = request.headers.get("Authorization", "")
+    if not authorization.startswith("Bearer "):
+        return None
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token or token.startswith("ob_k_") or token.startswith("sk-agent-"):
+        return None
+    from openbase.modules.auth.jwt import decode_access_token
+
+    payload = decode_access_token(token)
+    return payload if is_delegation_payload(payload) else None
+
+
+async def get_llm_identity(
+    request: Request,
+    session: Any = Depends(get_db),
+) -> dict:
+    """llm-proxy 身份依赖：委托令牌优先，其余回落标准用户 JWT.
+
+    委托令牌必须同时满足：签名有效（已验签）、``aud == openbase-llm-proxy``、
+    ``scope`` 含 ``llm:chat``、``act.sub`` 与 ``tenant_code`` 非空。任一不满足
+    → 403（fail-closed）；非委托令牌走既有 ``get_current_user``，行为不变。
+    """
+    payload = _delegation_payload(request)
+    if payload is None:
+        return await get_current_user(request, session)
+
+    if str(payload.get("aud") or "") != DELEGATION_AUDIENCE:
+        raise BaseError(
+            ErrorCode.PERM_FORBIDDEN,
+            "delegation audience mismatch",
+            detail={"expected": DELEGATION_AUDIENCE},
+        )
+    if not delegation_scope_allows(payload, DELEGATION_SCOPE):
+        raise BaseError(
+            ErrorCode.PERM_FORBIDDEN,
+            "delegation scope insufficient",
+            detail={"required": DELEGATION_SCOPE},
+        )
+    act = payload.get("act") or {}
+    if not str(act.get("sub") or "").strip():
+        raise BaseError(
+            ErrorCode.PERM_FORBIDDEN, "delegation actor missing", detail={"claim": "act.sub"}
+        )
+    if not str(payload.get("tenant_code") or "").strip():
+        raise BaseError(
+            ErrorCode.PERM_FORBIDDEN,
+            "delegation tenant missing",
+            detail={"claim": "tenant_code"},
+        )
+    user = delegated_user_context(payload)
+    from openbase.modules.identity.tenant_guard import ensure_tenant_bound
+
+    await ensure_tenant_bound(user, request, channel="delegated-jwt")
+    return user
 
 
 def _adapt_response(upstream: httpx.Response) -> JSONResponse:
@@ -315,12 +491,13 @@ async def _forward(
     target_url = f"{base_url.rstrip('/')}{upstream_path}"
     upstream_start = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            upstream = await client.request(
-                method, target_url,
-                json=json_body, params=params,
-                headers=headers,
-            )
+        client = await _get_shared_client()
+        upstream = await client.request(
+            method, target_url,
+            json=json_body, params=params,
+            headers=headers,
+            timeout=timeout,
+        )
     except httpx.HTTPError as exc:
         publish_upstream_response(
             request,
@@ -369,32 +546,13 @@ async def _forward_sse(
     async def event_stream() -> AsyncGenerator[str, None]:
         upstream_start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=stream_timeout) as client:
-                async with client.stream(
-                    "POST", target_url, json=json_body, headers=headers
-                ) as upstream:
-                    if upstream.status_code >= 400:
-                        body_bytes = await upstream.aread()
-                        publish_upstream_response(
-                            request,
-                            system=UPSTREAM_SYSTEM_OPENLLM,
-                            reached=True,
-                            duration_ms=elapsed_ms(upstream_start),
-                            status_code=upstream.status_code,
-                            content_type=content_type_of(upstream),
-                            payload=body_bytes,
-                        )
-                        body: dict[str, Any] = {}
-                        try:
-                            body = json.loads(body_bytes.decode("utf-8"))
-                        except ValueError:
-                            body = {"message": body_bytes.decode("utf-8", "replace")[:500]}
-                        yield f"event: error\ndata: {json.dumps(body, ensure_ascii=False)}\n\n"
-                        logger.warning(
-                            "llm-proxy sse upstream error",
-                            extra={"path": upstream_path, "status": upstream.status_code},
-                        )
-                        return
+            client = await _get_shared_client()
+            async with client.stream(
+                "POST", target_url, json=json_body, headers=headers,
+                timeout=stream_timeout,
+            ) as upstream:
+                if upstream.status_code >= 400:
+                    body_bytes = await upstream.aread()
                     publish_upstream_response(
                         request,
                         system=UPSTREAM_SYSTEM_OPENLLM,
@@ -402,10 +560,30 @@ async def _forward_sse(
                         duration_ms=elapsed_ms(upstream_start),
                         status_code=upstream.status_code,
                         content_type=content_type_of(upstream),
+                        payload=body_bytes,
                     )
-                    async for line in upstream.aiter_lines():
-                        if line:
-                            yield f"{line}\n"
+                    body: dict[str, Any] = {}
+                    try:
+                        body = json.loads(body_bytes.decode("utf-8"))
+                    except ValueError:
+                        body = {"message": body_bytes.decode("utf-8", "replace")[:500]}
+                    yield f"event: error\ndata: {json.dumps(body, ensure_ascii=False)}\n\n"
+                    logger.warning(
+                        "llm-proxy sse upstream error",
+                        extra={"path": upstream_path, "status": upstream.status_code},
+                    )
+                    return
+                publish_upstream_response(
+                    request,
+                    system=UPSTREAM_SYSTEM_OPENLLM,
+                    reached=True,
+                    duration_ms=elapsed_ms(upstream_start),
+                    status_code=upstream.status_code,
+                    content_type=content_type_of(upstream),
+                )
+                async for line in upstream.aiter_lines():
+                    if line:
+                        yield f"{line}\n"
         except httpx.HTTPError as exc:
             publish_upstream_response(
                 request,
@@ -495,7 +673,7 @@ async def llm_model_detail(
 async def llm_chat(
     payload: dict[str, Any],
     request: Request,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(get_llm_identity),
 ) -> JSONResponse:
     """对话（POST /openllm/v1/chat，非流式聚合端点）.
 
@@ -515,7 +693,7 @@ async def llm_chat(
 async def llm_chat_stream(
     payload: dict[str, Any],
     request: Request,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(get_llm_identity),
 ) -> StreamingResponse:
     """对话流式（POST /openllm/v1/chat/stream，SSE 逐事件透传）.
 

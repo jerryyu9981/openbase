@@ -30,9 +30,13 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from openbase.core.deps.auth import get_current_user
+from openbase.core.deps.auth import get_current_user, require_delegated_scope
 from openbase.core.errors import BaseError, ErrorCode
-from openbase.modules.protocol_headers import TARGET_SYSTEM_RAG, build_outbound_headers
+from openbase.modules.protocol_headers import (
+    PROXY_SOURCE_RAG,
+    TARGET_SYSTEM_RAG,
+    build_outbound_headers,
+)
 from openbase.modules.protocol_headers.code_space import get_target_code_space
 from openbase.modules.proxy.upstream_observe import (
     UPSTREAM_SYSTEM_OPENRAG,
@@ -172,6 +176,22 @@ def _build_upstream_headers(
         headers["X-API-Key"] = rag_api_key
     settings = get_settings()
     effective_user = user if settings.rag_inject_identity_headers else None
+    # 委托令牌的 delegated_end_user 仅用于 OpenBase 内部；OpenRAG 入站角色只接受
+    # admin/org_admin/user/org_member/viewer。委托只开放 rag:query（只读），
+    # 统一降为 "user"（readonly），避免上游 403 ROLE_UNMAPPED。
+    if isinstance(effective_user, dict) and str(
+        effective_user.get("auth_method") or ""
+    ) == "delegated-jwt":
+        delegated = (
+            effective_user.get("delegated")
+            if isinstance(effective_user.get("delegated"), dict)
+            else {}
+        )
+        effective_user = {
+            **effective_user,
+            "role": "user",
+            "delegated": {**delegated, "role": "user"},
+        }
     fallback_tenant, reserved_tenant_map = _rag_tenant_alignment()
     return build_outbound_headers(
         request,
@@ -652,7 +672,9 @@ async def rag_query(
     collection_id: str,
     request: Request,
     payload: RagQuery,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="rag:query", audience=PROXY_SOURCE_RAG)
+    ),
 ) -> JSONResponse:
     """RAG 查询（POST /collections/{cid}/query，检索 + 生成）."""
     return await _forward(
@@ -667,7 +689,9 @@ async def rag_query_stream(
     collection_id: str,
     request: Request,
     payload: RagQuery,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="rag:query", audience=PROXY_SOURCE_RAG)
+    ),
 ) -> StreamingResponse:
     """RAG 流式（POST /collections/{cid}/query/stream，SSE start/token/done 逐事件透传）."""
     return await _forward_sse(
@@ -683,7 +707,9 @@ async def rag_query_retrieve(
     collection_id: str,
     request: Request,
     payload: RagQuery,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="rag:query", audience=PROXY_SOURCE_RAG)
+    ),
 ) -> JSONResponse:
     """纯检索（POST /collections/{cid}/query/retrieve，返回 items 数组）."""
     return await _forward(

@@ -512,6 +512,20 @@ class Settings(BaseSettings):
     # 生产启动门禁（validate_production_login_tenant_policy）强制解析结果必须为 enforce。
     entry_tenant_enforce: str = "auto"
 
+    # ---- 政务多租户 P1 上下文令牌（GOV-MT ctx-jwt-v1；P0 契约冻结包） ----
+    # context_token_required：/proxy 转发是否强制校验 OpenBase 签发的上下文令牌
+    #   （false=兼容期；true=fail-closed，缺失/无效一律 401 契约错误码）。
+    # allow_legacy_headers：无上下文令牌时是否信任既有身份头路径（true=兼容期现状；
+    #   false=收口态，出站剥除身份头仅保留来源标注）。
+    # context_token_tenant_registry：租户注册表清单（逗号分隔 tenant_code；
+    #   空=不做注册表校验；配置后未登记租户 403 PERM_TENANT_UNKNOWN）。
+    # context_token_jti_cache_ttl_seconds：jti 重放缓存 TTL 下限校验值
+    #   （契约 ≥ 令牌 TTL=300s；低于下限拒绝启动）。
+    context_token_required: bool = False
+    allow_legacy_headers: bool = True
+    context_token_tenant_registry: str = ""
+    context_token_jti_cache_ttl_seconds: int = 300
+
     # ---- 数据库 ----
     db_url: str = _resolve_db_url()
     db_echo: bool = False
@@ -715,6 +729,13 @@ class Settings(BaseSettings):
     memory_api_key: str = "openbase-gw-key-20260830"
     memory_upstream_base: str = "http://127.0.0.1:8020"
     memory_upstream_timeout: float = 20.0
+    # ---- OpenMemory 留存执行（v3.2.0 AC-320-002-05 / AC-320-010-02） ----
+    # 显式清理任务（POST /memory-proxy/retention/run）的权威留存策略：
+    # 未显式声明 expires_at 的记忆按 created_at + memory_retention_days 判定；
+    # 显式 expires_at 始终优先。0 = 不启用默认策略兜底。
+    memory_retention_days: int = 90
+    # 单次任务最多扫描的记忆条数，防止全量扫描拖垮上游。
+    memory_retention_max_items: int = 500
 
     # ---- OpenLLM 对接（v1.4.3 R-379，API Key Bearer 注入转发） ----
     llm_api_key: str = "sk-openllm-openbase-gateway-key"
@@ -735,6 +756,12 @@ class Settings(BaseSettings):
     # （P95 ≤ 500ms，不含上游处理）不变，本项仅放宽容忍窗口。
     llm_upstream_timeout: float = 120.0
     llm_stream_timeout: float = 120.0
+    # 委托身份透传（RB-DESIGN-IDENTITY-DELEGATION；P1 影子模式）
+    #   off    = 接受已签名委托令牌，但不派生委托身份头（仅审计日志）
+    #   shadow = 计算并记录「若生效会改写的身份头」，实际转发仍用服务主体身份（默认）
+    #   on     = 按委托 claims 派生上游身份头（P2 RingBot 切换后启用）
+    # 仅对携带 act/scope 的短时效委托 JWT 生效；普通用户 JWT 行为完全不变。
+    llm_delegation_mode: str = "shadow"
 
     # ---- OpenRAG 对接（v1.4.4 R-380，JWT 门禁 + 上游认证转发） ----
     rag_upstream_base: str = "http://127.0.0.1:8010"
@@ -1159,6 +1186,34 @@ class Settings(BaseSettings):
             ValueError: 取值非法（仅支持 auto/off/shadow/enforce）。
         """
         resolve_entry_tenant_enforce_mode(self.entry_tenant_enforce, self.env)
+        return self
+
+    @model_validator(mode="after")
+    def _validate_context_token_policy(self) -> Settings:
+        """上下文令牌策略校验（GOV-MT P1，fail-fast）.
+
+        - jti 重放缓存 TTL 不得低于契约下限 300s（= 令牌 TTL，防窗口外重放）；
+        - production 下 ``context_token_required=true`` 时不得同时
+          ``allow_legacy_headers=true``（既强制令牌又信任旧头 = 双通道放行）。
+
+        Raises:
+            ValueError: TTL 低于契约下限，或生产组合非法。
+        """
+        if self.context_token_jti_cache_ttl_seconds < 300:
+            raise ValueError(
+                "OPENBASE_CONTEXT_TOKEN_JTI_CACHE_TTL_SECONDS 不得低于契约下限 300"
+                "（= 上下文令牌 TTL，防止缓存窗口外 jti 重放）"
+            )
+        if (
+            self.env == "production"
+            and self.context_token_required
+            and self.allow_legacy_headers
+        ):
+            raise ValueError(
+                "生产环境不得同时启用 OPENBASE_CONTEXT_TOKEN_REQUIRED=true 与 "
+                "OPENBASE_ALLOW_LEGACY_HEADERS=true（旧头信任通道必须先关闭，"
+                "避免双通道放行）"
+            )
         return self
 
     @model_validator(mode="after")

@@ -43,7 +43,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from openbase.core.deps.auth import get_current_user
+from openbase.core.deps.auth import get_current_user, require_delegated_scope
 from openbase.core.errors import BaseError, ErrorCode
 from openbase.modules.auth.rbac import require_permission
 from openbase.modules.dps_proxy.candidate_store import (
@@ -52,6 +52,7 @@ from openbase.modules.dps_proxy.candidate_store import (
     save_candidate,
 )
 from openbase.modules.protocol_headers import (
+    PROXY_SOURCE_DPS,
     TARGET_SYSTEM_DPS,
     build_outbound_headers,
     load_role_map,
@@ -131,7 +132,24 @@ def _build_identity_headers(user: dict, request: Request) -> dict[str, str]:
         _parse_map_json(settings.dps_tenant_map),
         entries,
     )
-    return build_outbound_headers(
+    # 委托令牌的 delegated_end_user 仅用于 OpenBase 内部；DPS 需要可映射角色码。
+    # 画像代理只开放只读 scope，因此统一降为 "user"（最小权限）。
+    actor_user_id = None
+    if str(user.get("auth_method") or "") == "delegated-jwt":
+        delegated = (
+            user.get("delegated") if isinstance(user.get("delegated"), dict) else {}
+        )
+        delegation = (
+            user.get("delegation") if isinstance(user.get("delegation"), dict) else {}
+        )
+        act = delegation.get("act") if isinstance(delegation.get("act"), dict) else {}
+        actor_user_id = act.get("uid")
+        user = {
+            **user,
+            "role": "user",
+            "delegated": {**delegated, "role": "user"},
+        }
+    headers = build_outbound_headers(
         request,
         user,
         target_system=TARGET_SYSTEM_DPS,
@@ -143,6 +161,15 @@ def _build_identity_headers(user: dict, request: Request) -> dict[str, str]:
         role_map=load_role_map(settings.role_intertranslate),
         enforce_org_alias=settings.enforce_org_alias,
     )
+    # P3（DPS M1 兼容）：DPS 默认 M1 只消费 X-User-ID 做 RBAC，X-Subject-ID/
+    # X-Agent-Id 在受信来源未登记时被忽略。委托场景下 X-User-ID 固定为委托主体
+    # （手机号）会因 DPS 未绑定终端用户而 403；此处改填服务 Key 归属主体
+    # （act.uid，已绑定 DPS 角色），数据范围仍由 X-Subject-ID + 本仓主体一致性
+    # 校验（external_id == 委托 sub）收窄。DPS 切换 M2 后 RBAC 回退按
+    # X-Agent-Id（act.sub）绑定生效。
+    if actor_user_id is not None and str(actor_user_id).strip():
+        headers["X-User-ID"] = str(actor_user_id).strip()
+    return headers
 
 
 def _adapt_response(upstream: httpx.Response) -> JSONResponse:
@@ -440,13 +467,23 @@ async def dps_portraits_export(
 async def dps_portrait_by_external(
     external_id: str,
     request: Request,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="profile:read", audience=PROXY_SOURCE_DPS)
+    ),
 ) -> JSONResponse:
     """按外部身份标识查询画像（GET /api/v2/portrait/by-external/{external_id}，R9）.
 
     静态段 ``by-external`` 必须先于 ``/portraits/{person_id}`` 注册，避免被动态段
     捕获；上游 404 原样透传（不泄露存在性）。
     """
+    delegation = _user.get("delegation") if isinstance(_user, dict) else None
+    if isinstance(delegation, dict):
+        expected = str(delegation.get("subject") or "").strip()
+        if expected and str(external_id).strip() != expected:
+            raise BaseError(
+                ErrorCode.PERM_FORBIDDEN,
+                "delegated subject mismatch",
+            )
     headers = _build_identity_headers(_user, request)
     return await _forward(
         "GET", f"/api/v2/portrait/by-external/{external_id}",

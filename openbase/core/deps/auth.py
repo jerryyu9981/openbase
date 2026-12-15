@@ -111,6 +111,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # E1-5A：内省/吊销增量由端点层做服务 Key 鉴权（同 /proxy 双通道范式）
         "/api/v1/auth/introspect",
         "/api/v1/auth/revocations",
+        # RB-DESIGN-IDENTITY-DELEGATION：委托令牌签发由端点层做服务 Key 鉴权
+        "/api/v1/auth/delegate",
     )
 
     async def dispatch(
@@ -142,6 +144,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
         payload = decode_access_token(token)
         if payload is None or payload.get("sub") is None:
             return self._unauthorized(request, "invalid or expired token")
+
+        # 委托令牌（RB-DESIGN-IDENTITY-DELEGATION）：sub 为外部主体（如手机号），
+        # 不对应本域 users 行；令牌由 /auth/delegate 以服务 Key 签发，目标代理按
+        # aud/scope/act 复核。此处跳过本域主体验证，普通令牌路径不变。
+        if isinstance(payload.get("act"), dict):
+            return await call_next(request)
 
         # U1 T3（K04，方案 a）：中间件与依赖层共用同一主体验证器 verify_principal，
         # 每请求校验主体状态（默认生效）+ token 版本（enforce_token_version 开关，
@@ -330,6 +338,13 @@ async def get_current_user(
     payload = decode_access_token(token)
     if payload is None:
         raise BaseError(ErrorCode.AUTH_TOKEN_INVALID, "invalid or expired token")
+    # 委托令牌（RB-DESIGN-IDENTITY-DELEGATION）仅供 llm-proxy 对话端点消费；
+    # 其他端点一律 403，避免 sub 被当作本域主体使用。
+    if isinstance(payload.get("act"), dict):
+        raise BaseError(
+            ErrorCode.PERM_FORBIDDEN,
+            "delegation token is not allowed for this endpoint",
+        )
 
     user_id = payload.get("sub")
     if user_id is None:
@@ -397,6 +412,52 @@ async def get_current_user(
 
     await ensure_tenant_bound(user_context, request, channel="jwt")
     return user_context
+
+
+def require_delegated_scope(*, scope: str, audience: str):
+    """FastAPI 依赖工厂：允许指定 aud+scope 的委托令牌，否则回退用户 JWT.
+
+    P3：仅对显式声明的代理端点开放（memory/profile/rag），其余端点仍由
+    ``get_current_user`` 拒绝委托令牌，保持最小权限。
+    """
+
+    async def delegated_or_user(
+        request: Request,
+        session: AsyncSession = Depends(get_db),
+    ) -> dict:
+        from openbase.modules.auth.delegation_tokens import (
+            delegated_user_context,
+            delegation_scope_allows,
+            is_delegation_payload,
+        )
+        from openbase.modules.auth.jwt import decode_access_token
+
+        authorization = request.headers.get("Authorization", "")
+        payload = (
+            decode_access_token(authorization.removeprefix("Bearer ").strip())
+            if authorization.startswith("Bearer ")
+            else None
+        )
+        if not is_delegation_payload(payload):
+            return await get_current_user(request, session)
+        if str(payload.get("aud") or "") != audience:
+            raise BaseError(
+                ErrorCode.PERM_FORBIDDEN,
+                "delegation audience mismatch",
+            )
+        if not delegation_scope_allows(payload, scope):
+            raise BaseError(
+                ErrorCode.PERM_FORBIDDEN,
+                "delegation scope insufficient",
+            )
+        user_context = delegated_user_context(payload)
+        _attach_audit_identity(request, user_context)
+        from openbase.modules.identity.tenant_guard import ensure_tenant_bound
+
+        await ensure_tenant_bound(user_context, request, channel="delegated-jwt")
+        return user_context
+
+    return delegated_or_user
 
 
 async def get_current_tenant(request: Request) -> str | None:

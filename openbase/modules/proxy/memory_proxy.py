@@ -21,10 +21,15 @@ import httpx
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from openbase.core.deps.auth import get_current_user
+from openbase.core.deps.auth import get_current_user, require_delegated_scope
 from openbase.core.errors import BaseError, ErrorCode
-from openbase.modules.protocol_headers import TARGET_SYSTEM_MEMORY, build_outbound_headers
+from openbase.modules.protocol_headers import (
+    PROXY_SOURCE_MEMORY,
+    TARGET_SYSTEM_MEMORY,
+    build_outbound_headers,
+)
 from openbase.modules.protocol_headers.code_space import get_target_code_space
+from openbase.modules.proxy.memory_retention import run_retention
 from openbase.modules.proxy.upstream_observe import (
     UPSTREAM_SYSTEM_OPENMEMORY,
     content_type_of,
@@ -76,8 +81,60 @@ def _effective_subject_id(user: dict) -> str:
 
 
 def _is_service_agent(user: dict) -> bool:
-    """sk-agent 服务账号判定（agent 无原 JWT，不参与双层认证第二层透传）."""
-    return str(user.get("auth_method") or "") == "sk-agent"
+    """无原 JWT 透传需求的主体：sk-agent 与短时效委托令牌.
+
+    委托令牌的 aud 仅面向 OpenBase 代理端点，不能转发给 OpenMemory；
+    上游身份改由 X-User-ID/X-Subject-ID 等身份头表达。
+    """
+    return str(user.get("auth_method") or "") in {"sk-agent", "delegated-jwt"}
+
+
+def _memory_header_user(user: dict | None) -> dict | None:
+    """委托场景下把角色码转换为 OpenMemory 可解释的最小权限档.
+
+    - memory:read  → ``user``（OM READ）
+    - memory:write → ``org_admin``（OM READWRITE，仅覆盖记忆读写）
+    """
+    if not isinstance(user, dict):
+        return user
+    if str(user.get("auth_method") or "") != "delegated-jwt":
+        return user
+    delegation = user.get("delegation") if isinstance(user.get("delegation"), dict) else {}
+    scopes = {str(scope) for scope in (delegation.get("scope") or [])}
+    role = "org_admin" if "memory:write" in scopes else "user"
+    delegated = user.get("delegated") if isinstance(user.get("delegated"), dict) else {}
+    return {
+        **user,
+        "role": role,
+        "delegated": {**delegated, "role": role},
+    }
+
+
+def _downstream_user_token(user: dict) -> str | None:
+    """把委托身份兑换为 OpenMemory 可接受的短时效用户 JWT.
+
+    OpenMemory 本地校验拒绝带 aud/iss 的令牌；委托令牌面向 OpenBase 代理，
+    不能直接透传。这里按 delegated 主体重新签发最小 claims（sub/tenant/exp），
+    仅用于代理到上游，TTL 固定 60 秒。
+    """
+    delegated = user.get("delegated") if isinstance(user, dict) else None
+    if not isinstance(delegated, dict):
+        return None
+    subject = str(delegated.get("subject_id") or "").strip()
+    if not subject:
+        return None
+    tenant_code = str(
+        delegated.get("tenant_code") or user.get("tenant_code") or ""
+    ).strip() or None
+    from openbase.modules.auth.jwt import create_access_token
+
+    return create_access_token(
+        subject,
+        tenant_id=tenant_code,
+        tenant_code=tenant_code,
+        subject_type="user",
+        ttl_seconds=60,
+    )
 
 
 def _build_upstream_headers(request: Request, user: dict | None) -> dict[str, str]:
@@ -104,15 +161,20 @@ def _build_upstream_headers(request: Request, user: dict | None) -> dict[str, st
         "Accept": "application/json",
         "X-API-Key": api_key,
     }
-    if user is not None and not _is_service_agent(user):
-        token = _original_bearer_token(request)
+    if user is not None:
+        if str(user.get("auth_method") or "") == "delegated-jwt":
+            token = _downstream_user_token(user)
+        elif not _is_service_agent(user):
+            token = _original_bearer_token(request)
+        else:
+            token = None
         if token:
             headers["Authorization"] = f"Bearer {token}"
     settings = get_settings()
     space = get_target_code_space(TARGET_SYSTEM_MEMORY)
     return build_outbound_headers(
         request,
-        user,
+        _memory_header_user(user),
         target_system=TARGET_SYSTEM_MEMORY,
         extra_headers=headers,
         default_tenant=space.default_tenant_code,
@@ -289,13 +351,32 @@ async def _forward_raw(
 # ---------------------------------------------------------------------------
 
 
+def _enforce_delegated_subject(user: dict, payload: dict[str, Any]) -> None:
+    """委托令牌下校验请求体主体与令牌 sub 一致，避免跨主体读写记忆."""
+    delegation = user.get("delegation") if isinstance(user, dict) else None
+    if not isinstance(delegation, dict):
+        return
+    expected = str(delegation.get("subject") or "").strip()
+    requested = str(
+        payload.get("user_id") or payload.get("subject_id") or ""
+    ).strip()
+    if expected and requested and requested != expected:
+        raise BaseError(
+            ErrorCode.PERM_FORBIDDEN,
+            "delegated subject mismatch",
+        )
+
+
 @router.post("/remember")
 async def memory_remember(
     payload: dict[str, Any],
     request: Request,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="memory:write", audience=PROXY_SOURCE_MEMORY)
+    ),
 ) -> JSONResponse:
     """存储记忆（POST /api/v1/remember）."""
+    _enforce_delegated_subject(_user, payload)
     return await _forward(
         "POST", "/api/v1/remember",
         json_body=payload, headers=_build_upstream_headers(request, _user),
@@ -307,9 +388,12 @@ async def memory_remember(
 async def memory_recall(
     payload: dict[str, Any],
     request: Request,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="memory:read", audience=PROXY_SOURCE_MEMORY)
+    ),
 ) -> JSONResponse:
     """召回记忆（POST /api/v1/recall）."""
+    _enforce_delegated_subject(_user, payload)
     return await _forward(
         "POST", "/api/v1/recall",
         json_body=payload, headers=_build_upstream_headers(request, _user),
@@ -321,13 +405,53 @@ async def memory_recall(
 async def memory_forget(
     payload: dict[str, Any],
     request: Request,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="memory:write", audience=PROXY_SOURCE_MEMORY)
+    ),
 ) -> JSONResponse:
     """删除记忆（POST /api/v1/forget）."""
+    _enforce_delegated_subject(_user, payload)
     return await _forward(
         "POST", "/api/v1/forget",
         json_body=payload, headers=_build_upstream_headers(request, _user),
         request=request,
+    )
+
+
+@router.post("/retention/run")
+async def memory_retention_run(
+    request: Request,
+    payload: dict[str, Any] | None = None,
+    _user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """执行一次显式留存清理任务（扫描过期记忆并硬删，返回任务回执）.
+
+    供 OpenBase L1-2 维护任务/运维手动触发；``dry_run`` 默认 true，仅扫描。
+    归属域来自调用方身份头，任务只清理当前租户/主体可见的过期记忆。
+    """
+    body = payload or {}
+    mode = str(body.get("mode") or "explicit").strip().lower()
+    if mode not in {"explicit", "policy"}:
+        raise BaseError(ErrorCode.PARAM_INVALID, f"invalid retention mode: {mode}")
+    settings = get_settings()
+    _, base_url, timeout = _upstream_config()
+    result = await run_retention(
+        base_url=base_url,
+        timeout=timeout,
+        headers=_build_upstream_headers(request, _user),
+        dry_run=bool(body.get("dry_run", True)),
+        mode=mode,
+        policy_days=int(body.get("policy_days") or settings.memory_retention_days),
+        max_items=int(body.get("max_items") or settings.memory_retention_max_items),
+    )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "code": 0,
+            "message": "success",
+            "data": result,
+            "timestamp": _now_iso(),
+        },
     )
 
 
@@ -422,7 +546,9 @@ async def memory_list(
     page_size: int = Query(20, ge=1, le=100),
     memory_type: str | None = Query(None),
     tag: str | None = Query(None),
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="memory:read", audience=PROXY_SOURCE_MEMORY)
+    ),
 ) -> JSONResponse:
     """记忆列表（分页/类型/标签过滤）.
 

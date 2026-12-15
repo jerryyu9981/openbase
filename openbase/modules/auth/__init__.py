@@ -72,6 +72,11 @@ try:
 except ImportError:  # 依赖缺失时降级（不影响既有 auth 路由）
     logging.getLogger(__name__).warning("auth idp_registry router skipped (import failed)")
 
+# RB-DESIGN-IDENTITY-DELEGATION：短时效委托令牌签发（POST /api/v1/auth/delegate）
+from openbase.modules.auth.delegation_tokens import router as delegation_router  # noqa: E402
+
+extra_routers.append(delegation_router)
+
 
 # ---- Schemas ----
 

@@ -93,6 +93,9 @@ def public_record(record: ServiceApiKey) -> dict[str, Any]:
         "last_used_at": last_used_at.timestamp() if last_used_at else None,
         "rotated_from": record.rotated_from,
         "tenant_code": record.tenant_code,
+        # P3：委托签发需要 Key 归属主体（服务账号的授权人），供下游按该主体做
+        # 服务级授权（如 DPS M1 仅消费 X-User-ID）。仅元数据，不含明文/哈希。
+        "created_by": record.created_by,
     }
 
 

@@ -141,7 +141,10 @@ def _decode_rs256(token: str, kid: str | None) -> dict[str, Any] | None:
     if settings.jwt_audience and not _audience_matches(
         payload.get("aud"), settings.jwt_audience
     ):
-        return None
+        # 委托令牌的 aud 收窄到下游代理（如 openbase-llm-proxy），由目标代理复核；
+        # 仅放行本方签名且携带 act（执行主体）的令牌，普通令牌 audience 校验不变。
+        if not isinstance(payload.get("act"), dict):
+            return None
     return payload
 
 
@@ -153,6 +156,7 @@ def create_access_token(
     token_version: int | None = None,
     tenant_code: str | None = None,
     extra: dict[str, Any] | None = None,
+    ttl_seconds: int | None = None,
 ) -> str:
     """签发访问 Token（默认有效期 2h）.
 
@@ -164,17 +168,20 @@ def create_access_token(
         token_version: 主体 token 版本快照（写 tvn claim；吊销方案 a）。
         tenant_code: 租户唯一隔离键（冗余 claim，RA-02 全量注入目标）。
         extra: 附加声明。
+        ttl_seconds: 显式有效期（秒；缺省用 settings.jwt_expire_seconds）。
+            委托令牌等短时效令牌使用，避免为一次性形态新增签发器。
 
     Returns:
         JWT 字符串。
     """
     settings = get_settings()
     now = _now()
+    expires_in = ttl_seconds if ttl_seconds is not None else settings.jwt_expire_seconds
     claims: dict[str, Any] = {
         "sub": subject,
         "username": username,
         "iat": now,
-        "exp": now + dt.timedelta(seconds=settings.jwt_expire_seconds),
+        "exp": now + dt.timedelta(seconds=expires_in),
         "type": "access",
     }
     if tenant_id:
@@ -331,7 +338,14 @@ def _decode_any(token: str) -> dict[str, Any] | None:
         return _decode_rs256(token, header.get("kid"))
     for secret in _verify_secrets():
         try:
-            return jwt.decode(token, secret, algorithms=[settings.jwt_algorithm])
+            # 委托令牌携带 aud（收窄到下游代理），HS256 存量通道不校验 audience；
+            # 存量 HS256 令牌本身不含 aud，此开关对其零影响。
+            return jwt.decode(
+                token,
+                secret,
+                algorithms=[settings.jwt_algorithm],
+                options={"verify_aud": False},
+            )
         except JWTError:
             continue
     return None

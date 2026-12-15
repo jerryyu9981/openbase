@@ -604,8 +604,18 @@ def test_t3_6_static_scan_no_decode_only_auth_gate() -> None:
     #    verify_principal / resolve_agent_principal，判定为仅验签门禁 → 失败。
     #    白名单（非认证门禁的辅助解码，仅供请求头/上下文回退，且主门禁已先行）：
     #    get_current_tenant / get_identity_context —— 仅在提取 X-Tenant-Id/四维头时
-    #    从 JWT 补读字段，不作为放行判定（try/except 吞错，非门禁）。
-    _NON_GATE_DECODERS = frozenset({"get_current_tenant", "get_identity_context"})
+    #    从 JWT 补读字段，不作为放行判定（try/except 吞错，非门禁）；
+    #    require_delegated_scope 的闭包 delegated_or_user —— 仅识别委托载荷（act 块）：
+    #    委托令牌显式拒绝或按 aud/scope 复核，非委托令牌回退 get_current_user
+    #    （其自身已过本扫描）。
+    _NON_GATE_DECODERS = frozenset(
+        {
+            "get_current_tenant",
+            "get_identity_context",
+            "require_delegated_scope",
+            "delegated_or_user",
+        }
+    )
     tree = ast.parse(inspect.getsource(deps_auth))
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
