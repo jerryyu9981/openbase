@@ -1,0 +1,95 @@
+{
+  "schema": "openbase-drill-p7-disaster-recovery",
+  "generated_at": "2026-12-16T15:51:19.077134+00:00",
+  "meta": {
+    "target": "framework_check"
+  },
+  "targets": {
+    "framework_check": {
+      "target": "framework_check",
+      "status": "completed",
+      "stages": [
+        {
+          "stage": "backup",
+          "status": "completed",
+          "elapsed_ms": 0.001,
+          "detail": {
+            "mode": "framework_check",
+            "stage": "backup"
+          }
+        },
+        {
+          "stage": "wipe",
+          "status": "completed",
+          "elapsed_ms": 0.001,
+          "detail": {
+            "mode": "framework_check",
+            "stage": "wipe"
+          }
+        },
+        {
+          "stage": "restore",
+          "status": "completed",
+          "elapsed_ms": 0.0,
+          "detail": {
+            "mode": "framework_check",
+            "stage": "restore"
+          }
+        },
+        {
+          "stage": "graph_rebuild",
+          "status": "completed",
+          "elapsed_ms": 0.0,
+          "detail": {
+            "mode": "framework_check",
+            "stage": "graph_rebuild"
+          }
+        },
+        {
+          "stage": "profile_recompute",
+          "status": "completed",
+          "elapsed_ms": 0.0,
+          "detail": {
+            "mode": "framework_check",
+            "stage": "profile_recompute"
+          }
+        },
+        {
+          "stage": "profile_rollback",
+          "status": "completed",
+          "elapsed_ms": 0.0,
+          "detail": {
+            "mode": "framework_check",
+            "stage": "profile_rollback"
+          }
+        },
+        {
+          "stage": "consistency_assert",
+          "status": "completed",
+          "elapsed_ms": 0.002,
+          "detail": {
+            "consistent": true,
+            "failed_checks": []
+          }
+        }
+      ],
+      "rto": {
+        "total_ms": 0.004,
+        "slowest_stage": "consistency_assert",
+        "stage_elapsed_ms": {
+          "backup": 0.001,
+          "wipe": 0.001,
+          "restore": 0.0,
+          "graph_rebuild": 0.0,
+          "profile_recompute": 0.0,
+          "profile_rollback": 0.0,
+          "consistency_assert": 0.002
+        }
+      },
+      "consistency": {
+        "consistent": true,
+        "failed_checks": []
+      }
+    }
+  }
+}
