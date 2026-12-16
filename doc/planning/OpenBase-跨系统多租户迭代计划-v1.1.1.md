@@ -5,13 +5,13 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-PLAN-CROSS-MT-001 |
-| 文档版本 | v1.1.0 |
+| 文档版本 | v1.1.1 |
 | 状态 | [Review] 待架构、安全与项目负责人评审 |
 | 适用阶段 | Step 0 版本规划 → Step 1/2 实施输入 |
 | 编制 | AI（架构设计会话） |
 | 评审 | 架构负责人、安全负责人、项目负责人（待签） |
 | 创建日期 | 2026-12-15 |
-| 最后更新 | 2026-12-15 |
+| 最后更新 | 2026-12-16 |
 | 关联文档 | [OpenBase-政务多租户解决方案 v1.3.0](../design/OpenBase-政务多租户解决方案-v1.3.0.md)、[RingBot-对话画像候选晋升DPS设计 v1.1.2](file:///D:/Trae%20CN/myproject/Dev/RingBot/doc/design/RingBot-对话画像候选晋升DPS设计-v1.0.0.md)、[RingBot-记忆图化优化完善解决方案 v1.2.1](file:///D:/Trae%20CN/myproject/Dev/RingBot/doc/design/RingBot-记忆图化优化完善解决方案-v1.0.0.md)、[RingBot-多源数据冲突治理评审记录 v1.2.0](file:///c:/Users/jerry/.trae-cn/attachments/2225c11f-2d81-439f-ab90-a7cfa16aa8dc_516cf685-35aa-42dd-8d9b-c9ab53764921_RingBot-多源数据冲突治理评审记录-v1.2.0.md) |
 
 ### 修订历史
@@ -20,6 +20,7 @@
 |---|---|---|---|
 | v1.0.0 | 2026-12-15 | AI | 首版：三案排序（多租户 > 画像晋升 > 记忆图化）、六系统改造顺序、P0~P7 迭代 Backlog、依赖图、跨系统门禁与验收清单 |
 | v1.1.0 | 2026-12-15 | AI | 补全 §7 版本规划：平台基线 + 两段式 SemVer、六仓版本矩阵、GOV-MT-1.0~1.3 基线、RingBot 3.7/3.8/3.9 拆分、DPS/OpenRAG 版本漂移处理与契约版本发布规则 |
+| v1.1.1 | 2026-12-16 | AI | §5.5 P4 验收留痕：P4-01~09 全部交付（OpenRAG v1.10.0 / OpenMemory v7.10.0 / OpenBase v1.10.0，提交 e46d446+0957364 / 04290fc / 3b2edf2），验收清单 4 项勾选并附证据索引 |
 
 ---
 
@@ -192,12 +193,12 @@ flowchart LR
 | P4-08 | OpenRAG | 集合归属 `(tenant, agent)` 与跨作用域 404 | P0 | P4-07 | 路由改造 | 跨 agent 集合 404 |
 | P4-09 | OpenRAG | 租户注册表全环境 `enforce` + 隔离测试 | P0 | P4-07 | 配置 + 测试 | 未登记租户 403 |
 
-**验收清单**
+**验收清单**（2026-12-16 P4 批次验收留痕，证据见各仓实施方案文档）
 
-- [ ] 伪造 metadata 作用域字段被服务端拒绝或覆盖。
-- [ ] 绕过 OpenBase 直连写入 OpenMemory/DPS/OpenRAG 均 403。
-- [ ] 同租户 A/B 智能体的记忆与集合互不可见。
-- [ ] 代理与直连的 `supersedes/filters` 行为一致（在允许的读路径上）。
+- [x] 伪造 metadata 作用域字段被服务端拒绝或覆盖。（OpenMemory P4-02：403 `PERM_CLAIM_MISMATCH`；OpenBase P4-06 保真透传用例 ×2）
+- [x] 绕过 OpenBase 直连写入 OpenMemory/DPS/OpenRAG 均 403。（OpenMemory P4-05：403 `PERM_WRITE_PATH_FORBIDDEN`；OpenBase P4-06 直连/代理差异用例；OpenRAG 跨作用域 404（P4-08）；DPS 主档写限制由 P3-06 交付）
+- [x] 同租户 A/B 智能体的记忆与集合互不可见。（OpenRAG P4-08：跨 agent 集合/文档 404；OpenMemory P4-02 claims 层；OpenBase P4-06 recall agent 过滤头注入）
+- [x] 代理与直连的 `supersedes/filters` 行为一致（在允许的读路径上）。（OpenBase P4-06：PATCH supersedes 白名单透传、recall filters 透传用例）
 
 ### 5.6 P5 画像晋升
 
