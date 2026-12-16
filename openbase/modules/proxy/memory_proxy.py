@@ -36,6 +36,7 @@ from openbase.modules.proxy.upstream_observe import (
     elapsed_ms,
     publish_upstream_response,
 )
+from openbase.modules.proxy.upstream_tls import upstream_client_kwargs
 from openbase.settings import get_settings
 
 logger = logging.getLogger("openbase.memory_proxy")
@@ -265,7 +266,7 @@ async def _forward(
     target_url = f"{base_url.rstrip('/')}{upstream_path}"
     upstream_start = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
             upstream = await client.request(
                 method, target_url,
                 json=json_body, params=params, files=files, data=form_data,
@@ -314,7 +315,7 @@ async def _forward_raw(
     target_url = f"{base_url.rstrip('/')}{upstream_path}"
     upstream_start = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
             upstream = await client.request(
                 method, target_url, json=json_body, headers=headers,
             )

@@ -53,6 +53,7 @@ from openbase.modules.proxy.upstream_observe import (
     elapsed_ms,
     publish_upstream_response,
 )
+from openbase.modules.proxy.upstream_tls import upstream_client_kwargs
 from openbase.settings import get_settings, parse_llm_api_keys_by_tenant
 
 logger = logging.getLogger("openbase.llm_proxy")
@@ -83,7 +84,7 @@ async def _get_shared_client() -> httpx.AsyncClient:
             pass
         _shared_client = None
     if _shared_client is None:
-        _shared_client = httpx.AsyncClient(timeout=httpx.Timeout(60.0))
+        _shared_client = httpx.AsyncClient(**upstream_client_kwargs(httpx.Timeout(60.0)))
         _shared_client_loop = loop
     return _shared_client
 

@@ -44,6 +44,7 @@ from openbase.modules.proxy.upstream_observe import (
     elapsed_ms,
     publish_upstream_response,
 )
+from openbase.modules.proxy.upstream_tls import upstream_client_kwargs
 from openbase.settings import get_settings
 
 logger = logging.getLogger("openbase.rag_proxy")
@@ -293,7 +294,7 @@ async def _forward(
     target_url = f"{base_url.rstrip('/')}{upstream_path}"
     upstream_start = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
             upstream = await client.request(
                 method, target_url,
                 json=json_body, params=params,
@@ -342,7 +343,7 @@ async def _forward_multipart(
     target_url = f"{base_url.rstrip('/')}{upstream_path}"
     upstream_start = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
             # 任务书 M1：multipart 透传同样注入上游 API Key（保留原始 Content-Type/boundary）
             upstream_headers = _build_upstream_headers(request, user)
             upstream_headers["Content-Type"] = content_type
@@ -402,7 +403,7 @@ async def _forward_sse(
     async def event_stream() -> AsyncGenerator[str, None]:
         upstream_start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=stream_timeout) as client:
+            async with httpx.AsyncClient(**upstream_client_kwargs(stream_timeout)) as client:
                 async with client.stream(
                     "POST", target_url, json=json_body,
                     headers=upstream_headers,

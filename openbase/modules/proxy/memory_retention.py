@@ -22,6 +22,7 @@ from typing import Any
 import httpx
 
 from openbase.core.errors import BaseError, ErrorCode
+from openbase.modules.proxy.upstream_tls import upstream_client_kwargs
 
 logger = logging.getLogger("openbase.memory_retention")
 
@@ -161,7 +162,7 @@ async def run_retention(
 
     scanned = 0
     candidates: list[dict[str, Any]] = []
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
         offset = 0
         while scanned < limit:
             page = await _list_page(

@@ -22,6 +22,10 @@ from openbase.modules.gateway.schemas import (
     ServiceInstanceOut,
     ServiceRegisterRequest,
 )
+from openbase.modules.proxy.upstream_tls import (
+    upstream_base_for,
+    upstream_client_kwargs,
+)
 
 logger = logging.getLogger("openbase.gateway")
 
@@ -168,10 +172,16 @@ async def _probe_health(target: ServiceInstance) -> tuple[bool, float | None]:
         target.system, _DEFAULT_HEALTH_PATHS
     )
     started = time.monotonic()
-    async with httpx.AsyncClient(timeout=2.0) as client:
+    captured_urls: list[str] = []
+    # P7-01：探活协议跟随上游配置（https 上游 → https 探测，明文归零）
+    scheme = "https" if str(upstream_base_for(target.system) or "").startswith("https://") else "http"
+    probe_client_kwargs = upstream_client_kwargs(2.0)
+    async with httpx.AsyncClient(**probe_client_kwargs) as client:
         for path in dict.fromkeys(paths):
+            url = f"{scheme}://{target.host}:{target.port}{path}"
+            captured_urls.append(url)
             try:
-                response = await client.get(f"http://{target.host}:{target.port}{path}")
+                response = await client.get(url)
             except httpx.HTTPError:
                 continue
             if 200 <= response.status_code < 300:

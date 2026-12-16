@@ -45,6 +45,7 @@ from openbase.modules.proxy.upstream_observe import (
     elapsed_ms,
     publish_upstream_response,
 )
+from openbase.modules.proxy.upstream_tls import upstream_client_kwargs
 
 logger = logging.getLogger("openbase.proxy")
 
@@ -505,7 +506,7 @@ async def proxy(
     # C-16：上游耗时与专段观测（成功/业务错误/异常三路径共用同一结构，不新增日志点）
     upstream_start = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=_timeout(system, path)) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(_timeout(system, path))) as client:
             upstream = await _request_upstream(
                 client, method, target_url, headers, body,
             )

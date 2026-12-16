@@ -817,6 +817,17 @@ class Settings(BaseSettings):
     dps_org_map: str = ""
     dps_tenant_map: str = ""
 
+    # ---- 服务间 mTLS（P7-01：明文内部调用归零） ----
+    # enforce=True 时：四个上游代理地址必须全部为 https://，且 TLS 材料三件
+    # （CA / 客户端证书 / 私钥）齐备并可加载，否则拒绝启动（fail-fast）。
+    # 默认 False 灰度：明文上游允许，行为零变化；生产装配必须置 True。
+    inter_mtls_enforced: bool = False
+    # 上游 mTLS 材料（PEM）：CA 用于校验上游服务端证书（默认要求），
+    # cert/key 为 OpenBase 作为 TLS 客户端的证书与私钥（mTLS 双向认证）。
+    upstream_tls_ca_file: str = ""
+    upstream_tls_cert_file: str = ""
+    upstream_tls_key_file: str = ""
+
     # ---- P2-1 协议头与信任链（K02/K03；设计草案 §3.3/§5.4/§11.1）----
     # 受信来源白名单（逗号分隔，如 "openbase-dps-proxy,openbase-llm-proxy,..."）；
     # 默认空 = 不信任任何外部携带的身份头（OpenBase 自身出口不在其列）。
@@ -905,6 +916,68 @@ class Settings(BaseSettings):
         parse_public_keys_map(self.jwt_jwks_public_keys)
         if int(self.jwt_revocations_page_limit) <= 0:
             raise ValueError("OPENBASE_JWT_REVOCATIONS_PAGE_LIMIT 必须为正整数")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_upstream_tls(self) -> Settings:
+        """P7-01 服务间 mTLS 门禁（fail-fast，禁静默降级）.
+
+        语义：
+        - 配置即校验：任一 TLS 材料字段非空时，cert/key 必须成对且三件文件
+          （cert/key + 可选 CA）均可加载（证书/私钥不匹配立即拒绝启动）；
+        - ``inter_mtls_enforced=True`` 时：四个上游代理地址必须全部为 https://
+          （违规项逐一点名），且 CA/cert/key 三件材料齐备可加载。
+
+        Raises:
+            ValueError: 上述任一约束不满足。
+        """
+        import ssl as _ssl
+
+        ca_path = (self.upstream_tls_ca_file or "").strip()
+        cert_path = (self.upstream_tls_cert_file or "").strip()
+        key_path = (self.upstream_tls_key_file or "").strip()
+
+        material_configured = bool(ca_path or cert_path or key_path)
+        if material_configured:
+            if not cert_path or not key_path:
+                raise ValueError(
+                    "OPENBASE_UPSTREAM_TLS_CERT_FILE 与 OPENBASE_UPSTREAM_TLS_KEY_FILE "
+                    "必须成对配置（OpenBase 作为 TLS 客户端的证书与私钥）"
+                )
+            for label, path in (
+                ("OPENBASE_UPSTREAM_TLS_CA_FILE", ca_path),
+                ("OPENBASE_UPSTREAM_TLS_CERT_FILE", cert_path),
+                ("OPENBASE_UPSTREAM_TLS_KEY_FILE", key_path),
+            ):
+                if path and not os.path.isfile(path):
+                    raise ValueError(f"上游 mTLS 材料文件不存在：{label}={path}")
+            try:
+                context = _ssl.create_default_context(cafile=ca_path or None)
+                context.load_cert_chain(cert_path, key_path)
+            except (OSError, _ssl.SSLError) as error:
+                raise ValueError(f"上游 mTLS 材料无法加载：{error}") from error
+
+        if self.inter_mtls_enforced:
+            plaintext_upstreams = [
+                field
+                for field in (
+                    "memory_upstream_base",
+                    "llm_upstream_base",
+                    "rag_upstream_base",
+                    "dps_upstream_base",
+                )
+                if not str(getattr(self, field)).startswith("https://")
+            ]
+            if plaintext_upstreams:
+                raise ValueError(
+                    "OPENBASE_INTER_MTLS_ENFORCED=true 要求上游代理地址全部为 https://，"
+                    f"以下配置仍为明文：{', '.join(plaintext_upstreams)}（明文内部调用归零）"
+                )
+            if not (ca_path and cert_path and key_path):
+                raise ValueError(
+                    "OPENBASE_INTER_MTLS_ENFORCED=true 必须配置上游 mTLS 材料："
+                    "OPENBASE_UPSTREAM_TLS_CA_FILE / _CERT_FILE / _KEY_FILE 三件齐备"
+                )
         return self
 
     @model_validator(mode="after")

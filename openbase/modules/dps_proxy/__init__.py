@@ -64,6 +64,7 @@ from openbase.modules.proxy.upstream_observe import (
     elapsed_ms,
     publish_upstream_response,
 )
+from openbase.modules.proxy.upstream_tls import upstream_client_kwargs
 from openbase.settings import get_settings
 
 logger = logging.getLogger("openbase.dps_proxy")
@@ -270,7 +271,7 @@ async def _probe_dps_health_once() -> bool:
     base_url, _timeout = _upstream_config()
     health_url = f"{base_url.rstrip('/')}{DPS_HEALTH_PATH}"
     try:
-        async with httpx.AsyncClient(timeout=DPS_HEALTH_PROBE_TIMEOUT) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(DPS_HEALTH_PROBE_TIMEOUT)) as client:
             response = await client.request("GET", health_url)
         ok = 200 <= response.status_code < 300
     except httpx.HTTPError as exc:
@@ -327,7 +328,7 @@ async def _forward(
     target_url = f"{base_url.rstrip('/')}{upstream_path}"
     upstream_start = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
             upstream = await client.request(
                 method, target_url,
                 json=json_body, params=params,
@@ -945,7 +946,7 @@ async def _fetch_upstream_json(
     await _maybe_probe_dps_health()
     base_url, timeout = _upstream_config()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
             response = await client.request(
                 "GET", f"{base_url.rstrip('/')}{path}", params=params, headers=headers
             )
@@ -1143,7 +1144,7 @@ async def dps_annotation_candidates_generate(
     if payload.get("profile_id"):
         body["profile_id"] = payload["profile_id"]
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(**upstream_client_kwargs(timeout)) as client:
             response = await client.post(target, json=body, headers=headers)
     except httpx.HTTPError as exc:
         raise BaseError(
