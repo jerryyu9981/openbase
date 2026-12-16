@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-PLAN-CROSS-MT-001 |
-| 文档版本 | v1.1.4 |
+| 文档版本 | v1.1.6 |
 | 状态 | [Review] 待架构、安全与项目负责人评审 |
 | 适用阶段 | Step 0 版本规划 → Step 1/2 实施输入 |
 | 编制 | AI（架构设计会话） |
@@ -24,6 +24,8 @@
 | v1.1.2 | 2026-12-16 | AI | §5.6 P5 验收留痕：P5-01~06 经核验已在既有迭代交付（RingBot v3.8.0 profile_candidate 服务包 + DPS v2.22.0 gov-mt P3 + OpenBase dps-proxy annotate/review 代理），验收清单 5 项勾选并附测试背书索引；另核验 P6 记忆图化未启动（OpenMemory 仅 temporal_kg，投影器/图查询 API 缺失）、P7 生产化未启动 |
 | v1.1.3 | 2026-12-16 | AI | §5.7 P6 验收留痕：P6-01~06 全部交付（OpenMemory v7.11.0+7c561ae/35fdfc1 + v7.12.0/a6ef141：RELATED 投影、四类图查询 API、三处隔离、graph_rebuild 重建脚本；OpenBase v1.11.0/c5ecedc：图查询代理与 403/404 透传；RingBot v3.9.0/09ec187：定向图查询混合召回与降级；P6-06 验收测试集 OpenMemory tests/unit/test_graph_p6_acceptance.py 10 项），验收清单 4 项勾选并附证据索引 |
 | v1.1.4 | 2026-12-16 | AI | §5.8 P7-03 批次留痕（部分达成）：认证授权增量 P95<10ms 达标（OpenBase v1.14.0 进程内微基准 scripts/run_perf_p7.py，4 环节 P95 均 <2ms，证据 JSON + 回归锚点）+ 语音打断不回退达标（RingBot v3.9.1 专项回归 3 用例）；图查询/召回/并发真机档位登记 pending_environment（约束 C-1~C-4），压测报告框架《OpenBase-生产化压测报告-v1.0.0.md》含历史 TT-038/039 汇总与待执行清单 |
+| v1.1.5 | 2026-12-16 | AI | §5.8 P7-04 批次留痕（部分达成）：灾备重建三件套 TDD 交付（OpenBase v1.15.0——D1 逻辑备份 scripts/backup_databases.py：pg_dump+sha256 manifest+psql ON_ERROR_STOP 恢复，D3 演练编排 scripts/drill_p7_disaster_recovery.py：7 环节计时 RTO+一致性断言+framework_check 离线自检通过，full_drill 登记 pending_environment；OpenMemory v7.13.0——D2 记忆快照 scripts/memory_snapshot.py：JSONL 导出/导入+校验和 manifest+图重建联动复验）；报告框架《OpenBase-灾备重建演练报告-v1.0.0.md》含 RTO/RPO 推荐目标值（[待批准]）与真机待执行段 |
+| v1.1.6 | 2026-12-17 | AI | §5.1~5.3 P0/P1/P2 验收清单核验留痕：16 项逐项对照证据核验，12 项勾选（P0-01/02/05 契约与矩阵、P1 四项全过、P2 JWT 调用与旁路审计两项）、4 项维持未勾并登记缺口——P0-04 subject_ref↔person_id 裁定记录未落仓（RingBot 评审 A-05/B-04 仅存附件）、P2-01/02 机制已交付但 OPENLLM_ALLOW_SELF_KEYS 默认 true 且生产 env 未显式收口（存量 key 吊销清单亦未落仓）；P3 验收清单经 DPS-GOV-MT-P3 实施方案 v1.0.0 + test_gov_mt_p3 测试集背书同步补勾 |
 
 ---
 
@@ -117,10 +119,10 @@ flowchart LR
 
 **验收清单**
 
-- [ ] 令牌 claims 字段、`aud` 取值、TTL、轮换周期无歧义。
-- [ ] 每个系统明确“缺作用域”时返回 401 还是 403。
-- [ ] `subject_ref` 与 DPS `person_id` 的生成、归属、冲突规则已裁定。
-- [ ] 版本矩阵能回答“OpenBase 升级后，其余五系统最低兼容版本”。
+- [x] 令牌 claims 字段、`aud` 取值、TTL、轮换周期无歧义。（契约文档《政务多租户解决方案 v1.3.0》§18.1 信任模型 + §18.2 上下文令牌；代码契约 `openbase/modules/auth/context_tokens.py:32-45`——`CONTEXT_TTL_SECONDS=300`/`CONTEXT_AUDIENCES`/必填 claims/代理头映射常量；轮换周期见 P7-02《密钥轮换 Runbook v1.1.0》90 天口径）
+- [x] 每个系统明确“缺作用域”时返回 401 还是 403。（OpenBase `openbase/core/errors/codes.py:188-197` AUTH_*→401 / PERM_*→403 映射；DPS《GOV-MT-P3 实施方案》缺租户 401/403；OpenMemory claims 不一致 403 `PERM_CLAIM_MISMATCH`）
+- [ ] `subject_ref` 与 DPS `person_id` 的生成、归属、冲突规则已裁定。（**未落仓**：DPS/OpenBase/RingBot 三仓 doc 均未检索到裁定记录，仅迭代计划 §2.3 引用的 RingBot 评审 A-05/B-04（存用户附件）；需落盘正式裁定文档）
+- [x] 版本矩阵能回答“OpenBase 升级后，其余五系统最低兼容版本”。（本计划 §7.2 六仓版本矩阵 + §7.6 版本漂移处理）
 
 ### 5.2 P1 OpenBase 信任锚
 
@@ -136,10 +138,10 @@ flowchart LR
 
 **验收清单**
 
-- [ ] 下游只以验签 claims 为准；请求头只做一致性校验。
-- [ ] 客户端自填 `X-Tenant-ID/X-Agent-Id` 无法提升权限。
-- [ ] 令牌吊销后 5 分钟内全链路生效。
-- [ ] 审计可按 `jti` 还原一次调用链路。
+- [x] 下游只以验签 claims 为准；请求头只做一致性校验。（代理层 `openbase/modules/proxy/__init__.py:235-245` 验签后清洗原始身份头并注入 claims；契约背书《政务多租户解决方案 v1.3.0》§18.2）
+- [x] 客户端自填 `X-Tenant-ID/X-Agent-Id` 无法提升权限。（`tests/test_proxy_context_token.py:187-217` 伪造头 403 `PERM_CLAIM_MISMATCH`、未登记租户 403 `PERM_TENANT_UNKNOWN`）
+- [x] 令牌吊销后 5 分钟内全链路生效。（吊销经 jti 重放缓存 + 令牌 TTL=300s（`context_tokens.py:32-45`）双通道生效；重放/过期拒绝测试 `tests/test_context_tokens.py:196-257`——`AUTH_TOKEN_REPLAYED`/`AUTH_TOKEN_EXPIRED`）
+- [x] 审计可按 `jti` 还原一次调用链路。（审计事件携带 jti：`openbase/modules/auth/delegation_tokens.py:371/433/453` 委派令牌签发/验签/失败审计含 jti 字段；oidc.py `jti` claim 处理。口径：jti 贯穿签发—验签—审计链路）
 
 ### 5.3 P2 关闭 OpenLLM 旁路
 
@@ -154,10 +156,10 @@ flowchart LR
 
 **验收清单**
 
-- [ ] OpenLLM 不再签发任何自有长期密钥。
-- [ ] 旧 key 在约定窗口后全部 401。
-- [ ] 使用 OpenBase JWT 的智能体可正常完成模型调用。
-- [ ] 旁路尝试有审计与告警，不静默失败。
+- [ ] OpenLLM 不再签发任何自有长期密钥。（**机制已交付、装配未收口**：`OPENLLM_ALLOW_SELF_KEYS` 开关 + 停发 403 测试 `backend/tests/unit/test_gov_mt_p2_bypass_close.py:103-157`，但开关默认 true 且各 `.env` 未显式配置 false——自签路径仍放行，需生产装配显式收口）
+- [ ] 旧 key 在约定窗口后全部 401。（**缺口**：收口期旧 key 401 有测试背书，但存量 key 盘点/吊销清单与约定窗口未落仓；依赖上项装配收口后执行）
+- [x] 使用 OpenBase JWT 的智能体可正常完成模型调用。（`backend/app/security/openbase_jwt.py:175-217` RS256+JWKS 验签、iss/aud/exp 强校验、sub→本地身份映射；claims 映射测试 `test_gov_mt_p2_bypass_close.py:5-19`）
+- [x] 旁路尝试有审计与告警，不静默失败。（`backend/app/services/auth_service.py:273-306` `legacy_key_in_use`/`legacy_key_rejected` 审计事件（key 前缀指纹，不落明文）+ 测试 `test_gov_mt_p2_bypass_close.py:160-206`；口径：审计日志级告警，无独立告警通道）
 
 ### 5.4 P3 DPS 权威数据收口
 
@@ -175,10 +177,10 @@ flowchart LR
 
 **验收清单**
 
-- [ ] 缺租户、跨租户、伪造 agent 头均被拒绝。
-- [ ] 同一用户被 A/B 智能体服务时，私有层互不可见。
-- [ ] 智能体默认不能写主档；授权写有审计。
-- [ ] 主档与 overlay 的读取口径在接口层可区分。
+- [x] 缺租户、跨租户、伪造 agent 头均被拒绝。（DPS `identity/context_token.py` ctx-jwt-v1 验签 + `X-Agent-Id`/claims 一致性校验，不一致 403 `PERM_CLAIM_MISMATCH`；测试集 `src/tests/test_gov_mt_p3.py` O 系列；《GOV-MT-P3 实施方案 v1.0.0》§验收对照）
+- [x] 同一用户被 A/B 智能体服务时，私有层互不可见。（`agent_profile_overlay` 表键 `(tenant_id, agent_id, person_id)` 按 agent 过滤、跨 agent 404——DDL `src/ddl/schema_v2_22_upgrade.py:28-54` + 测试集 O 系列）
+- [x] 智能体默认不能写主档；授权写有审计。（`security/agent_master_write.py` 默认只读、白名单可写并审计，接线 portrait PUT/PATCH/DELETE——实施方案 §L86-90）
+- [x] 主档与 overlay 的读取口径在接口层可区分。（独立 `/overlay` API 路径 + overlay 行 `source` 字段；测试集 M/C/A 系列《GOV-MT-P3 实施方案 v1.0.0》§L121-136）
 
 ### 5.5 P4 OpenMemory + OpenRAG 数据面收口
 
@@ -263,7 +265,7 @@ flowchart LR
 - [ ] 内部调用无明文身份头/令牌。
 - [ ] 密钥轮换、吊销、恢复均有演练记录。
 - [ ] 认证授权增量 P95 <10ms；语音打断不回退。（**P7-03 批次部分达成**：认证授权增量进程内微基准 4 环节 P95 均 <2ms——RS256 验签 1.357 / jti 缓存 0.001 / HS256 解码 1.437 / RBAC 解析 0.001 ms，证据 `doc/test/evidence/p7-perf/auth-micro-20261216.json` + 回归锚点 `tests/test_auth_perf_micro.py`；语音打断不回退 RingBot v3.9.1 专项回归 3 用例全绿 `backend/tests/test_voice_barge_in_no_regression.py`（对话层取消屏障 / 媒体层代际丢弃 / 回合状态复位）；DB 权限矩阵与真机链路延迟归 P7-03 真机压测段待执行，见《OpenBase-生产化压测报告-v1.0.0.md》§7）
-- [ ] 图/记忆/画像均可重建或有备份策略。
+- [ ] 图/记忆/画像均可重建或有备份策略。（**P7-04 批次部分达成**：备份/重建工具链 TDD 交付——OpenBase v1.15.0 D1 `scripts/backup_databases.py` pg_dump 逻辑备份+sha256 manifest 校验+psql ON_ERROR_STOP 恢复（12 单测）、D3 `scripts/drill_p7_disaster_recovery.py` 7 环节演练编排+RTO 分段计时+一致性断言（framework_check 离线自检通过，full_drill 登记 pending_environment）；OpenMemory v7.13.0 D2 `scripts/memory_snapshot.py` 记忆 JSONL 快照导出/导入+校验和 manifest+图重建联动复验（12 单测，图重建/P6 验收回归 26 passed）；真机演练与 RTO/RPO 实测待环境，见《OpenBase-灾备重建演练报告-v1.0.0.md》§7）
 - [ ] 高危安全问题全部闭环。
 
 ---
