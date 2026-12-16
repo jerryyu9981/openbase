@@ -721,3 +721,139 @@ def test_memory_proxy_detail_normalization_skips(
     assert json.loads(first.body)["data"] == {"memory_id": "m1"}
     second = asyncio.run(memory_proxy_module.memory_detail("m2", SimpleNamespace(), {"id": "1"}))
     assert json.loads(second.body)["data"]["tags"] == ["t"]
+
+
+# ---------------------------------------------------------------------------
+# v1.11.0 P6-03: 图查询代理（entity-search / paths / neighbors / correction-chain）
+# ---------------------------------------------------------------------------
+
+_GRAPH_QUERY_URLS = [
+    "/api/v1/memory-proxy/graph/entities/search?q=neo4",
+    "/api/v1/memory-proxy/graph/paths?from_entity=openbase&to_entity=neo4j",
+    "/api/v1/memory-proxy/graph/entities/openbase/neighbors",
+    "/api/v1/memory-proxy/graph/entities/openbase/correction-chain",
+]
+
+
+def test_memory_graph_query_no_token_returns_401(client: TestClient) -> None:
+    """四类图查询代理均需认证（无 token → 401 AUTH_401）."""
+    for url in _GRAPH_QUERY_URLS:
+        resp = client.get(url)
+        assert resp.status_code == 401, url
+        assert resp.json()["code"] == "AUTH_401"
+
+
+def _auth_headers(client: TestClient) -> dict[str, str]:
+    return {"Authorization": f"Bearer {_token(client)}"}
+
+
+def test_memory_graph_entity_search_forwards_params(client: TestClient) -> None:
+    """entity-search：转发 URL/params + 租户头注入 + 统一 envelope."""
+    client.fake.set_responses([  # type: ignore[attr-defined]
+        FakeResponse(200, {"query": "neo4", "items": [{"entity_key": "neo4j"}]}),
+    ])
+    resp = client.get(
+        "/api/v1/memory-proxy/graph/entities/search",
+        params={"q": "Neo4", "limit": 10},
+        headers=_auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["code"] == 0
+    assert body["data"]["items"] == [{"entity_key": "neo4j"}]
+
+    call = client.fake.request_calls[0]  # type: ignore[attr-defined]
+    assert call["url"].startswith(f"{UPSTREAM_BASE}/api/v1/graph/entities/search")
+    assert call["params"] == {"q": "Neo4", "limit": 10}
+    assert call["headers"]["X-Tenant-ID"] == "tenant-1"
+    assert call["headers"]["X-API-Key"]
+
+
+def test_memory_graph_paths_forwards_endpoint_params(client: TestClient) -> None:
+    """paths：from_entity/to_entity/max_depth 全量透传上游."""
+    client.fake.set_responses([  # type: ignore[attr-defined]
+        FakeResponse(200, {"paths": [{"nodes": [], "edges": []}]}),
+    ])
+    resp = client.get(
+        "/api/v1/memory-proxy/graph/paths",
+        params={"from_entity": "openbase", "to_entity": "neo4j", "max_depth": 3},
+        headers=_auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+
+    call = client.fake.request_calls[0]  # type: ignore[attr-defined]
+    assert call["url"].startswith(f"{UPSTREAM_BASE}/api/v1/graph/paths")
+    assert call["params"] == {
+        "from_entity": "openbase",
+        "to_entity": "neo4j",
+        "max_depth": 3,
+        "limit": 20,
+    }
+
+
+def test_memory_graph_neighbors_encodes_entity_key(client: TestClient) -> None:
+    """neighbors：entity_key 经 URL 编码进上游路径，relation_type 透传."""
+    client.fake.set_responses([  # type: ignore[attr-defined]
+        FakeResponse(200, {"entity_key": "open base", "neighbors": []}),
+    ])
+    resp = client.get(
+        "/api/v1/memory-proxy/graph/entities/open base/neighbors",
+        params={"relation_type": "uses"},
+        headers=_auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+
+    call = client.fake.request_calls[0]  # type: ignore[attr-defined]
+    assert f"{UPSTREAM_BASE}/api/v1/graph/entities/open%20base/neighbors".lower() in call["url"].lower()
+    assert call["params"] == {"relation_type": "uses", "limit": 50}
+
+
+def test_memory_graph_correction_chain_forwards(client: TestClient) -> None:
+    """correction-chain：转发 + envelope 透传上游数据."""
+    client.fake.set_responses([  # type: ignore[attr-defined]
+        FakeResponse(200, {"entity_key": "openbase", "chains": []}),
+    ])
+    resp = client.get(
+        "/api/v1/memory-proxy/graph/entities/openbase/correction-chain",
+        headers=_auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"] == {"entity_key": "openbase", "chains": []}
+
+
+def test_memory_graph_query_upstream_403_404_passthrough(client: TestClient) -> None:
+    """跨租户退出标准：上游 403/404 状态码与错误码原样透传."""
+    token = _token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    client.fake.set_responses([  # type: ignore[attr-defined]
+        FakeResponse(403, {"error": "PERM_403", "message": "cross tenant denied"}),
+    ])
+    resp = client.get(
+        "/api/v1/memory-proxy/graph/entities/openbase/neighbors", headers=headers
+    )
+    assert resp.status_code == 403, resp.text
+    assert resp.json()["code"] == "PERM_403"
+
+    client.fake.set_responses([  # type: ignore[attr-defined]
+        FakeResponse(404, {"error": "NOT_FOUND", "message": "entity not found"}),
+    ])
+    resp = client.get(
+        "/api/v1/memory-proxy/graph/paths",
+        params={"from_entity": "a", "to_entity": "b"},
+        headers=headers,
+    )
+    assert resp.status_code == 404, resp.text
+    assert resp.json()["code"] == "NOT_FOUND"
+
+
+def test_memory_graph_query_upstream_unreachable_502(client: TestClient) -> None:
+    """上游图查询不可达 → 502 SYS_502（与既有代理语义一致）."""
+    token = _token(client)
+    client.fake.fail_with = httpx.ConnectError("connection refused")  # type: ignore[attr-defined]
+    resp = client.get(
+        "/api/v1/memory-proxy/graph/entities/openbase/neighbors",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 502, resp.text
+    assert resp.json()["code"] == "SYS_502"

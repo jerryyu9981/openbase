@@ -15,7 +15,7 @@ import json
 import logging
 import time
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
@@ -716,6 +716,87 @@ async def memory_graph_overview(
     return await _forward(
         "GET", "/api/v1/graph/overview",
         params={"limit": limit},
+        headers=_build_upstream_headers(request, _user),
+        request=request,
+    )
+
+
+@router.get("/graph/entities/search")
+async def memory_graph_entity_search(
+    request: Request,
+    q: str = Query(..., min_length=1, max_length=200),
+    limit: int = Query(20, ge=1, le=100),
+    _user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """实体模糊搜索代理（P6-03：RingBot 不直连图库，经此只读透传）."""
+    return await _forward(
+        "GET", "/api/v1/graph/entities/search",
+        params={"q": q, "limit": limit},
+        headers=_build_upstream_headers(request, _user),
+        request=request,
+    )
+
+
+@router.get("/graph/paths")
+async def memory_graph_paths(
+    request: Request,
+    from_entity: str = Query(..., min_length=1, max_length=200),
+    to_entity: str = Query(..., min_length=1, max_length=200),
+    max_depth: int = Query(3, ge=1, le=5),
+    limit: int = Query(20, ge=1, le=100),
+    _user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """两实体间 shortestPath 代理（P6-03，深度白名单与上游一致）."""
+    return await _forward(
+        "GET", "/api/v1/graph/paths",
+        params={
+            "from_entity": from_entity,
+            "to_entity": to_entity,
+            "max_depth": max_depth,
+            "limit": limit,
+        },
+        headers=_build_upstream_headers(request, _user),
+        request=request,
+    )
+
+
+@router.get("/graph/entities/{entity_key}/neighbors")
+async def memory_graph_neighbors(
+    request: Request,
+    entity_key: str,
+    relation_type: str | None = Query(None, max_length=100),
+    limit: int = Query(50, ge=1, le=200),
+    _user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """实体一跳 RELATED 邻居代理（P6-03；entity_key URL 编码防路径注入）."""
+    upstream_path = f"/api/v1/graph/entities/{quote(entity_key, safe='')}/neighbors"
+    params: dict[str, Any] = {"limit": limit}
+    if relation_type is not None:
+        params["relation_type"] = relation_type
+    return await _forward(
+        "GET", upstream_path,
+        params=params,
+        headers=_build_upstream_headers(request, _user),
+        request=request,
+    )
+
+
+@router.get("/graph/entities/{entity_key}/correction-chain")
+async def memory_graph_correction_chain(
+    request: Request,
+    entity_key: str,
+    relation_type: str | None = Query(None, max_length=100),
+    limit: int = Query(100, ge=1, le=500),
+    _user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """实体事实修正链代理（P6-03；entity_key URL 编码防路径注入）."""
+    upstream_path = f"/api/v1/graph/entities/{quote(entity_key, safe='')}/correction-chain"
+    params: dict[str, Any] = {"limit": limit}
+    if relation_type is not None:
+        params["relation_type"] = relation_type
+    return await _forward(
+        "GET", upstream_path,
+        params=params,
         headers=_build_upstream_headers(request, _user),
         request=request,
     )
