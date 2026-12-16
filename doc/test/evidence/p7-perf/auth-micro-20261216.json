@@ -1,0 +1,50 @@
+{
+  "schema": "openbase-perf-p7",
+  "generated_at": "2026-12-16T14:45:49.782454+00:00",
+  "meta": {
+    "target": "auth_increment",
+    "key_source": "ephemeral"
+  },
+  "targets": {
+    "auth_increment": {
+      "target": "auth_increment",
+      "status": "completed",
+      "samples": 1000,
+      "p95_limit_ms": 10.0,
+      "metrics": {
+        "context_token_verify_rs256_ms": {
+          "n": 1000,
+          "p50": 1.121,
+          "p95": 1.357,
+          "p99": 1.485,
+          "min": 1.03,
+          "max": 1.85
+        },
+        "jti_replay_cache_ms": {
+          "n": 1000,
+          "p50": 0.001,
+          "p95": 0.001,
+          "p99": 0.001,
+          "min": 0.0,
+          "max": 0.001
+        },
+        "access_token_decode_hs256_ms": {
+          "n": 1000,
+          "p50": 1.172,
+          "p95": 1.437,
+          "p99": 1.623,
+          "min": 1.03,
+          "max": 1.938
+        },
+        "rbac_resolve_ms": {
+          "n": 1000,
+          "p50": 0.001,
+          "p95": 0.001,
+          "p99": 0.001,
+          "min": 0.001,
+          "max": 0.009
+        }
+      }
+    }
+  }
+}

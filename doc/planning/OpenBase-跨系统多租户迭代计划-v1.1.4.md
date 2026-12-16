@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-PLAN-CROSS-MT-001 |
-| 文档版本 | v1.1.3 |
+| 文档版本 | v1.1.4 |
 | 状态 | [Review] 待架构、安全与项目负责人评审 |
 | 适用阶段 | Step 0 版本规划 → Step 1/2 实施输入 |
 | 编制 | AI（架构设计会话） |
@@ -23,6 +23,7 @@
 | v1.1.1 | 2026-12-16 | AI | §5.5 P4 验收留痕：P4-01~09 全部交付（OpenRAG v1.10.0 / OpenMemory v7.10.0 / OpenBase v1.10.0，提交 e46d446+0957364 / 04290fc / 3b2edf2），验收清单 4 项勾选并附证据索引 |
 | v1.1.2 | 2026-12-16 | AI | §5.6 P5 验收留痕：P5-01~06 经核验已在既有迭代交付（RingBot v3.8.0 profile_candidate 服务包 + DPS v2.22.0 gov-mt P3 + OpenBase dps-proxy annotate/review 代理），验收清单 5 项勾选并附测试背书索引；另核验 P6 记忆图化未启动（OpenMemory 仅 temporal_kg，投影器/图查询 API 缺失）、P7 生产化未启动 |
 | v1.1.3 | 2026-12-16 | AI | §5.7 P6 验收留痕：P6-01~06 全部交付（OpenMemory v7.11.0+7c561ae/35fdfc1 + v7.12.0/a6ef141：RELATED 投影、四类图查询 API、三处隔离、graph_rebuild 重建脚本；OpenBase v1.11.0/c5ecedc：图查询代理与 403/404 透传；RingBot v3.9.0/09ec187：定向图查询混合召回与降级；P6-06 验收测试集 OpenMemory tests/unit/test_graph_p6_acceptance.py 10 项），验收清单 4 项勾选并附证据索引 |
+| v1.1.4 | 2026-12-16 | AI | §5.8 P7-03 批次留痕（部分达成）：认证授权增量 P95<10ms 达标（OpenBase v1.14.0 进程内微基准 scripts/run_perf_p7.py，4 环节 P95 均 <2ms，证据 JSON + 回归锚点）+ 语音打断不回退达标（RingBot v3.9.1 专项回归 3 用例）；图查询/召回/并发真机档位登记 pending_environment（约束 C-1~C-4），压测报告框架《OpenBase-生产化压测报告-v1.0.0.md》含历史 TT-038/039 汇总与待执行清单 |
 
 ---
 
@@ -261,7 +262,7 @@ flowchart LR
 
 - [ ] 内部调用无明文身份头/令牌。
 - [ ] 密钥轮换、吊销、恢复均有演练记录。
-- [ ] 认证授权增量 P95 <10ms；语音打断不回退。
+- [ ] 认证授权增量 P95 <10ms；语音打断不回退。（**P7-03 批次部分达成**：认证授权增量进程内微基准 4 环节 P95 均 <2ms——RS256 验签 1.357 / jti 缓存 0.001 / HS256 解码 1.437 / RBAC 解析 0.001 ms，证据 `doc/test/evidence/p7-perf/auth-micro-20261216.json` + 回归锚点 `tests/test_auth_perf_micro.py`；语音打断不回退 RingBot v3.9.1 专项回归 3 用例全绿 `backend/tests/test_voice_barge_in_no_regression.py`（对话层取消屏障 / 媒体层代际丢弃 / 回合状态复位）；DB 权限矩阵与真机链路延迟归 P7-03 真机压测段待执行，见《OpenBase-生产化压测报告-v1.0.0.md》§7）
 - [ ] 图/记忆/画像均可重建或有备份策略。
 - [ ] 高危安全问题全部闭环。
 
