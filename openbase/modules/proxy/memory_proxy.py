@@ -494,14 +494,19 @@ async def memory_update(
     memory_id: str,
     payload: dict[str, Any],
     request: Request,
-    _user: dict = Depends(get_current_user),
+    _user: dict = Depends(
+        require_delegated_scope(scope="memory:write", audience=PROXY_SOURCE_MEMORY)
+    ),
 ) -> JSONResponse:
-    """编辑记忆（PATCH /api/v1/memories/{id}，R4）.
+    """编辑记忆（PATCH /api/v1/memories/{id}，R4；P4-06 委托通道对齐）.
 
     仅透传白名单字段（``content``/``memory_type``/``metadata``/``owner``/
     ``allow_ownership_change``）；其余字段丢弃并 WARN。owner 变更由上游按
     ``allow_ownership_change`` 做二次校验（未授权返回 400
     ``MEMORY_OWNERSHIP_CHANGE_FORBIDDEN``，跨租户返回 404，均原样透传）。
+    P4-06：鉴权与其余写端点对齐 ``require_delegated_scope``——agent 委托通道
+    可达上游 P4-03 agent 闸（不可变字段 403 ``PERM_IMMUTABLE_FIELD`` 原样
+    透传），user JWT 回退不变。
     审计：结构化记录 ``memory.update``（字段名/主体/租户/request_id，不记内容）。
     """
     body: dict[str, Any] = {}
