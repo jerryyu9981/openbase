@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-PLAN-CROSS-MT-001 |
-| 文档版本 | v1.1.1 |
+| 文档版本 | v1.1.2 |
 | 状态 | [Review] 待架构、安全与项目负责人评审 |
 | 适用阶段 | Step 0 版本规划 → Step 1/2 实施输入 |
 | 编制 | AI（架构设计会话） |
@@ -21,6 +21,7 @@
 | v1.0.0 | 2026-12-15 | AI | 首版：三案排序（多租户 > 画像晋升 > 记忆图化）、六系统改造顺序、P0~P7 迭代 Backlog、依赖图、跨系统门禁与验收清单 |
 | v1.1.0 | 2026-12-15 | AI | 补全 §7 版本规划：平台基线 + 两段式 SemVer、六仓版本矩阵、GOV-MT-1.0~1.3 基线、RingBot 3.7/3.8/3.9 拆分、DPS/OpenRAG 版本漂移处理与契约版本发布规则 |
 | v1.1.1 | 2026-12-16 | AI | §5.5 P4 验收留痕：P4-01~09 全部交付（OpenRAG v1.10.0 / OpenMemory v7.10.0 / OpenBase v1.10.0，提交 e46d446+0957364 / 04290fc / 3b2edf2），验收清单 4 项勾选并附证据索引 |
+| v1.1.2 | 2026-12-16 | AI | §5.6 P5 验收留痕：P5-01~06 经核验已在既有迭代交付（RingBot v3.8.0 profile_candidate 服务包 + DPS v2.22.0 gov-mt P3 + OpenBase dps-proxy annotate/review 代理），验收清单 5 项勾选并附测试背书索引；另核验 P6 记忆图化未启动（OpenMemory 仅 temporal_kg，投影器/图查询 API 缺失）、P7 生产化未启动 |
 
 ---
 
@@ -213,13 +214,13 @@ flowchart LR
 | P5-05 | RingBot | 幂等键、证据链、审计、租户感知 | P0 | P5-01 | 审计字段 | 重复投递不重复生效 |
 | P5-06 | RingBot | 回退开关与对账任务 | P0 | P5-01~05 | 开关 + 对账 | 关闭后行为与现状一致 |
 
-**验收清单**
+**验收清单**（2026-12-16 P5 验收留痕：经核验 P5-01~06 已在既有迭代交付并有测试背书）
 
-- [ ] 候选全部为 `pending`，复核前 DPS 主档不变。
-- [ ] 每条晋升有证据链与操作者审计。
-- [ ] 跨租户/跨智能体候选不可见、不可复核。
-- [ ] 关闭开关后无新增候选、无主档变更。
-- [ ] 重复投递、重试、超时可对账收敛。
+- [x] 候选全部为 `pending`，复核前 DPS 主档不变。（RingBot `test_v380_profile_switches`：`test_rows_stay_pending_without_auto_submit` / `test_auto_submit_defaults_false`）
+- [x] 每条晋升有证据链与操作者审计。（RingBot `profile_candidate` repository 证据链 + DPS review-log 端点 `/api/v2/portrait/annotations/{id}/review-log`）
+- [x] 跨租户/跨智能体候选不可见、不可复核。（DPS `test_gov_mt_p3` O1~O3 overlay 缺头 400 / 跨 agent 不可见 + 画像/绑定/overlay 租户列）
+- [x] 关闭开关后无新增候选、无主档变更。（`test_v380_profile_switches` X7：开关默认关闭零写入零外呼，与镜像状态无关）
+- [x] 重复投递、重试、超时可对账收敛。（`test_v380_profile_reconciler`：stale submitting 回收 pending、pending/failed 差异清单、对账报告、本地比对段零外呼）
 
 ### 5.7 P6 记忆图化
 
