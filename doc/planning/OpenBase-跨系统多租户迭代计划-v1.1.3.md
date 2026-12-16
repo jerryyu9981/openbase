@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-PLAN-CROSS-MT-001 |
-| 文档版本 | v1.1.2 |
+| 文档版本 | v1.1.3 |
 | 状态 | [Review] 待架构、安全与项目负责人评审 |
 | 适用阶段 | Step 0 版本规划 → Step 1/2 实施输入 |
 | 编制 | AI（架构设计会话） |
@@ -22,6 +22,7 @@
 | v1.1.0 | 2026-12-15 | AI | 补全 §7 版本规划：平台基线 + 两段式 SemVer、六仓版本矩阵、GOV-MT-1.0~1.3 基线、RingBot 3.7/3.8/3.9 拆分、DPS/OpenRAG 版本漂移处理与契约版本发布规则 |
 | v1.1.1 | 2026-12-16 | AI | §5.5 P4 验收留痕：P4-01~09 全部交付（OpenRAG v1.10.0 / OpenMemory v7.10.0 / OpenBase v1.10.0，提交 e46d446+0957364 / 04290fc / 3b2edf2），验收清单 4 项勾选并附证据索引 |
 | v1.1.2 | 2026-12-16 | AI | §5.6 P5 验收留痕：P5-01~06 经核验已在既有迭代交付（RingBot v3.8.0 profile_candidate 服务包 + DPS v2.22.0 gov-mt P3 + OpenBase dps-proxy annotate/review 代理），验收清单 5 项勾选并附测试背书索引；另核验 P6 记忆图化未启动（OpenMemory 仅 temporal_kg，投影器/图查询 API 缺失）、P7 生产化未启动 |
+| v1.1.3 | 2026-12-16 | AI | §5.7 P6 验收留痕：P6-01~06 全部交付（OpenMemory v7.11.0+7c561ae/35fdfc1 + v7.12.0/a6ef141：RELATED 投影、四类图查询 API、三处隔离、graph_rebuild 重建脚本；OpenBase v1.11.0/c5ecedc：图查询代理与 403/404 透传；RingBot v3.9.0/09ec187：定向图查询混合召回与降级；P6-06 验收测试集 OpenMemory tests/unit/test_graph_p6_acceptance.py 10 项），验收清单 4 项勾选并附证据索引 |
 
 ---
 
@@ -237,10 +238,11 @@ flowchart LR
 
 **验收清单**
 
-- [ ] 图节点/边/查询均带租户、单位、智能体作用域。
-- [ ] 图库不可用时，混合召回自动降级，不阻塞对话。
-- [ ] 图可从记忆重建，重建前后查询结果一致。
-- [ ] RingBot 不直写图库，只经 OpenBase 代理读。
+- [x] 图节点/边/查询均带租户、单位、智能体作用域。（OpenMemory P6-01/02/05：`GraphProjector` 四类写路径 tenant_code+owner/agent_id 属性级隔离（实体 id 幂等键含租户）、四类查询 API tenant+agent 双过滤、temporal_kg legacy 节点 id 收口 `entity:{tenant}:{key}`；单位作用域由 tenant_code 别名承载（OpenBase OB-8 收敛口径）。验收测试集 `tests/unit/test_graph_p6_acceptance.py::TestIsolationScope` 4 项 + `test_graph_projection.py`/`test_graph_query_service.py`/`test_graph_query_api.py`/`test_temporal_kg.py`）
+- [x] 图库不可用时，混合召回自动降级，不阻塞对话。（RingBot P6-04 `GraphHybridRecaller`：graph 查询超时（300ms 预算）/失败、快照失败 → 回退纯向量 + 审计；`backend/tests/test_v390_graph_query_recall.py::test_query_flow_failure_falls_back_to_vector_with_audit`/`test_query_flow_timeout_falls_back_to_vector`）
+- [x] 图可从记忆重建，重建前后查询结果一致。（OpenMemory P6-05 `scripts/graph_rebuild.py`：清库→分页遍历→`project_batch` 全 MERGE 幂等重放；验收测试集 `test_graph_p6_acceptance.py::TestRebuildConsistency::test_rebuild_twice_produces_identical_write_payloads` 断言重建两遍写载荷逐条一致；幂等前提 `TestIdempotency` 2 项）
+- [x] RingBot 不直写图库，只经 OpenBase 代理读。（OpenBase P6-03 `memory-proxy` 四条只读 GET 路由（无写端点），上游 403/404 透传跨租户拒访：`tests/test_memory_proxy.py::test_memory_graph_query_upstream_403_404_passthrough`；RingBot client 仅经 `/memory-proxy/graph/*` 消费）
+- [x] P6-06 测试集交付：`test_graph_p6_acceptance.py` 10 项（隔离 4 / 幂等 2 / 重建 2 / 延迟冒烟 2），全量单测 1685 passed、ruff 0 错；延迟与隔离达标口径——隔离为结构断言、延迟为纯 CPU 预算冒烟（1000 实体选择 <1s / 100 记忆投影行构造 <1s），真机 P95 压测归 P7-03。
 
 ### 5.8 P7 生产化
 
