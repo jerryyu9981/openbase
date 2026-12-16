@@ -631,6 +631,13 @@ class Settings(BaseSettings):
     service_key_ttl_days: int = 90
     # E1-1：轮换时旧 Key 宽限期（小时，默认 24；期间新旧并存，到期旧 Key 自动失效）
     service_key_rotate_grace_hours: int = 24
+
+    # ---- 密钥托管（P7-02：Vault/KMS 抽象层） ----
+    # env（默认）= os.environ 直读（六仓现状，零行为变化）；
+    # file = JSON 文件源（OPENBASE_SECRETS_FILE_PATH，键→字符串值映射）；
+    # vault = 预留未接线（配置即拒绝启动，禁静默降级；接线前置见全系统密钥台账）。
+    secrets_provider: str = "env"
+    secrets_file_path: str = ""
     # MCP 服务级 API Key（逗号分隔；**仅开发/联调**，生产禁止明文，见下方门禁）
     mcp_api_keys: str = "dev-mcp-key"
     # R16/R20：静态 MCP Key 的 SHA-256 摘要列表（逗号分隔，64 位小写十六进制）。
@@ -977,6 +984,51 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "OPENBASE_INTER_MTLS_ENFORCED=true 必须配置上游 mTLS 材料："
                     "OPENBASE_UPSTREAM_TLS_CA_FILE / _CERT_FILE / _KEY_FILE 三件齐备"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_secrets_provider(self) -> Settings:
+        """P7-02 密钥托管 provider 门禁（fail-fast，禁静默降级）.
+
+        语义：
+        - provider 只允许 env / file / vault；
+        - file 必须配置 OPENBASE_SECRETS_FILE_PATH 且文件存在、为「对象→字符串值」
+          JSON（非法即拒绝启动）；
+        - vault 为预留未接线 provider：配置即拒绝启动（避免误以为已启用托管）。
+
+        Raises:
+            ValueError: 上述任一约束不满足。
+        """
+        provider = (self.secrets_provider or "").strip()
+        if provider not in ("env", "file", "vault"):
+            raise ValueError(
+                f"OPENBASE_SECRETS_PROVIDER 仅支持 env/file/vault，当前为：{provider}"
+            )
+        if provider == "vault":
+            raise ValueError(
+                "OPENBASE_SECRETS_PROVIDER=vault 为预留未接线 provider（需部署 "
+                "Vault/KMS 实例后接线）；当前请使用 env 或 file"
+            )
+        if provider == "file":
+            path = (self.secrets_file_path or "").strip()
+            if not path:
+                raise ValueError(
+                    "OPENBASE_SECRETS_PROVIDER=file 必须配置 OPENBASE_SECRETS_FILE_PATH"
+                )
+            if not os.path.isfile(path):
+                raise ValueError(f"密钥文件不存在：OPENBASE_SECRETS_FILE_PATH={path}")
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    payload = json.load(handle)
+            except (OSError, json.JSONDecodeError) as error:
+                raise ValueError(f"密钥文件不是合法 JSON：{path}（{error}）") from error
+            if not isinstance(payload, dict):
+                raise ValueError(f"密钥文件顶层必须是对象：{path}")
+            bad = [name for name, value in payload.items() if not isinstance(value, str)]
+            if bad:
+                raise ValueError(
+                    f"密钥文件值必须全部为字符串：{path}（违规键：{', '.join(bad[:3])}）"
                 )
         return self
 
