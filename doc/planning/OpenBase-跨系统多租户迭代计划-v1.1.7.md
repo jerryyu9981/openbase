@@ -5,13 +5,13 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-PLAN-CROSS-MT-001 |
-| 文档版本 | v1.1.6 |
+| 文档版本 | v1.1.7 |
 | 状态 | [Review] 待架构、安全与项目负责人评审 |
 | 适用阶段 | Step 0 版本规划 → Step 1/2 实施输入 |
 | 编制 | AI（架构设计会话） |
 | 评审 | 架构负责人、安全负责人、项目负责人（待签） |
 | 创建日期 | 2026-12-15 |
-| 最后更新 | 2026-12-16 |
+| 最后更新 | 2026-12-17 |
 | 关联文档 | [OpenBase-政务多租户解决方案 v1.3.0](../design/OpenBase-政务多租户解决方案-v1.3.0.md)、[RingBot-对话画像候选晋升DPS设计 v1.1.2](file:///D:/Trae%20CN/myproject/Dev/RingBot/doc/design/RingBot-对话画像候选晋升DPS设计-v1.0.0.md)、[RingBot-记忆图化优化完善解决方案 v1.2.1](file:///D:/Trae%20CN/myproject/Dev/RingBot/doc/design/RingBot-记忆图化优化完善解决方案-v1.0.0.md)、[RingBot-多源数据冲突治理评审记录 v1.2.0](file:///c:/Users/jerry/.trae-cn/attachments/2225c11f-2d81-439f-ab90-a7cfa16aa8dc_516cf685-35aa-42dd-8d9b-c9ab53764921_RingBot-多源数据冲突治理评审记录-v1.2.0.md) |
 
 ### 修订历史
@@ -26,6 +26,7 @@
 | v1.1.4 | 2026-12-16 | AI | §5.8 P7-03 批次留痕（部分达成）：认证授权增量 P95<10ms 达标（OpenBase v1.14.0 进程内微基准 scripts/run_perf_p7.py，4 环节 P95 均 <2ms，证据 JSON + 回归锚点）+ 语音打断不回退达标（RingBot v3.9.1 专项回归 3 用例）；图查询/召回/并发真机档位登记 pending_environment（约束 C-1~C-4），压测报告框架《OpenBase-生产化压测报告-v1.0.0.md》含历史 TT-038/039 汇总与待执行清单 |
 | v1.1.5 | 2026-12-16 | AI | §5.8 P7-04 批次留痕（部分达成）：灾备重建三件套 TDD 交付（OpenBase v1.15.0——D1 逻辑备份 scripts/backup_databases.py：pg_dump+sha256 manifest+psql ON_ERROR_STOP 恢复，D3 演练编排 scripts/drill_p7_disaster_recovery.py：7 环节计时 RTO+一致性断言+framework_check 离线自检通过，full_drill 登记 pending_environment；OpenMemory v7.13.0——D2 记忆快照 scripts/memory_snapshot.py：JSONL 导出/导入+校验和 manifest+图重建联动复验）；报告框架《OpenBase-灾备重建演练报告-v1.0.0.md》含 RTO/RPO 推荐目标值（[待批准]）与真机待执行段 |
 | v1.1.6 | 2026-12-17 | AI | §5.1~5.3 P0/P1/P2 验收清单核验留痕：16 项逐项对照证据核验，12 项勾选（P0-01/02/05 契约与矩阵、P1 四项全过、P2 JWT 调用与旁路审计两项）、4 项维持未勾并登记缺口——P0-04 subject_ref↔person_id 裁定记录未落仓（RingBot 评审 A-05/B-04 仅存附件）、P2-01/02 机制已交付但 OPENLLM_ALLOW_SELF_KEYS 默认 true 且生产 env 未显式收口（存量 key 吊销清单亦未落仓）；P3 验收清单经 DPS-GOV-MT-P3 实施方案 v1.0.0 + test_gov_mt_p3 测试集背书同步补勾 |
+| v1.1.7 | 2026-12-17 | AI | §5.1 P0 缺口闭环：《OpenBase-主体映射规则裁定-v1.0.0.md》落盘（生成/归属/冲突三规则 + 三仓实现交叉核验一致，RingBot 评审 A-05/B-04 口径收敛）；§5.3 P2 勾选同步（出站鉴权切换 shadow→jwt 端到端联调通过 + openbase-gateway-v143 吊销收口，见 OpenLLM 盘点记录 v1.1.0；OPENLLM_ALLOW_SELF_KEYS=false 装配收口仍为遗留） |d 裁定记录未落仓（RingBot 评审 A-05/B-04 仅存附件）、P2-01/02 机制已交付但 OPENLLM_ALLOW_SELF_KEYS 默认 true 且生产 env 未显式收口（存量 key 吊销清单亦未落仓）；P3 验收清单经 DPS-GOV-MT-P3 实施方案 v1.0.0 + test_gov_mt_p3 测试集背书同步补勾 |
 
 ---
 
@@ -121,7 +122,7 @@ flowchart LR
 
 - [x] 令牌 claims 字段、`aud` 取值、TTL、轮换周期无歧义。（契约文档《政务多租户解决方案 v1.3.0》§18.1 信任模型 + §18.2 上下文令牌；代码契约 `openbase/modules/auth/context_tokens.py:32-45`——`CONTEXT_TTL_SECONDS=300`/`CONTEXT_AUDIENCES`/必填 claims/代理头映射常量；轮换周期见 P7-02《密钥轮换 Runbook v1.1.0》90 天口径）
 - [x] 每个系统明确“缺作用域”时返回 401 还是 403。（OpenBase `openbase/core/errors/codes.py:188-197` AUTH_*→401 / PERM_*→403 映射；DPS《GOV-MT-P3 实施方案》缺租户 401/403；OpenMemory claims 不一致 403 `PERM_CLAIM_MISMATCH`）
-- [ ] `subject_ref` 与 DPS `person_id` 的生成、归属、冲突规则已裁定。（**未落仓**：DPS/OpenBase/RingBot 三仓 doc 均未检索到裁定记录，仅迭代计划 §2.3 引用的 RingBot 评审 A-05/B-04（存用户附件）；需落盘正式裁定文档）
+- [x] `subject_ref` 与 DPS `person_id` 的生成、归属、冲突规则已裁定。（**2026-12-17 落盘闭环**：《OpenBase-主体映射规则裁定-v1.0.0.md》——生成规则（RingBot 唯一生成方，`<org_code>:<规范化11位手机号>`，org_code 经组织树镜像权威校验）、归属规则（RingBot persons 组合唯一 + OpenBase user_id 锚点 + DPS subject_person_binding 唯一键）、冲突规则（重复绑定 UNIQUE 吸收/dead 重建/解析优先级/strict 未注册 403），附录三仓实现交叉核验一致（RingBot 评审 A-05/B-04 口径收敛））
 - [x] 版本矩阵能回答“OpenBase 升级后，其余五系统最低兼容版本”。（本计划 §7.2 六仓版本矩阵 + §7.6 版本漂移处理）
 
 ### 5.2 P1 OpenBase 信任锚
@@ -156,8 +157,8 @@ flowchart LR
 
 **验收清单**
 
-- [ ] OpenLLM 不再签发任何自有长期密钥。（**机制已交付、装配未收口**：`OPENLLM_ALLOW_SELF_KEYS` 开关 + 停发 403 测试 `backend/tests/unit/test_gov_mt_p2_bypass_close.py:103-157`，但开关默认 true 且各 `.env` 未显式配置 false——自签路径仍放行，需生产装配显式收口）
-- [ ] 旧 key 在约定窗口后全部 401。（**缺口**：收口期旧 key 401 有测试背书，但存量 key 盘点/吊销清单与约定窗口未落仓；依赖上项装配收口后执行）
+- [ ] OpenLLM 不再签发任何自有长期密钥。（**机制已交付、装配未收口（唯一遗留）**：`OPENLLM_ALLOW_SELF_KEYS` 开关 + 停发 403 测试 `backend/tests/unit/test_gov_mt_p2_bypass_close.py:103-157`，但开关默认 true 且各 `.env` 未显式配置 false——自签路径仍放行；2026-12-17 出站鉴权切换 shadow→jwt 端到端联调通过、静态 key 全部吊销后，装配收口已无依赖，建议观察期后（约 2026-12-20）显式置 false 完成最终收口）
+- [x] 旧 key 在约定窗口后全部 401。（**2026-12-17 收口闭环**：10 个 `sk-openllm-` 存量 key 全部吊销（9 死 key 2026-12-16 + `openbase-gateway-v143` 2026-12-17），活跃 legacy key 归零；双向验证旧 key 直调 401（1001）+ OpenBase jwt 档端到端 200；吊销清单与执行记录落仓 [OpenLLM-存量密钥盘点与吊销记录-v1.1.0](file:///D:/Trae%20CN/myproject/Dev/OpenLLM/doc/operation/OpenLLM-存量密钥盘点与吊销记录-v1.1.0.md)）
 - [x] 使用 OpenBase JWT 的智能体可正常完成模型调用。（`backend/app/security/openbase_jwt.py:175-217` RS256+JWKS 验签、iss/aud/exp 强校验、sub→本地身份映射；claims 映射测试 `test_gov_mt_p2_bypass_close.py:5-19`）
 - [x] 旁路尝试有审计与告警，不静默失败。（`backend/app/services/auth_service.py:273-306` `legacy_key_in_use`/`legacy_key_rejected` 审计事件（key 前缀指纹，不落明文）+ 测试 `test_gov_mt_p2_bypass_close.py:160-206`；口径：审计日志级告警，无独立告警通道）
 
