@@ -5,19 +5,20 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-DES-INTER-MTLS-001 |
-| 文档版本 | v1.0.0 |
+| 文档版本 | v1.1.0 |
 | 状态 | [Review] 待架构、安全负责人评审 |
 | 适用阶段 | Step 3 开发（P7-01 交付物：证书与策略） |
 | 编制 | AI（开发会话） |
 | 评审 | 架构负责人、安全负责人（待签） |
 | 创建日期 | 2026-12-16 |
-| 最后更新 | 2026-12-16 |
-| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.3](./OpenBase-跨系统多租户迭代计划-v1.1.3.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook v1.0.0](../operation/OpenBase-密钥轮换Runbook-v1.0.0.md) |
+| 最后更新 | 2026-12-17 |
+| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.7](./OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook](../operation/OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.1.0](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.1.0.md) |
 
 ### 修订历史
 
 | 版本 | 日期 | 修改人 | 修改摘要 |
 |---|---|---|---|
+| v1.1.0 | 2026-12-17 | AI | 调用方全量接入批次：RingBot v3.10.0 / DPS v2.23.0 / OpenLLM v2.20.0（JWKS 拉取）客户端 verify 接入（TDD 9+9+7 用例）；附录 A 六系统调用面矩阵完整版（S1~S12，含 OpenRAG 适配器未接线登记与排除项口径） |
 | v1.0.0 | 2026-12-16 | AI | 首版：P7-01 方案 A（应用层 mTLS + fail-closed 开关 + DB TLS 仅预留）设计、证书签发交付、明文面清单与收敛状态、验收证据 |
 
 ---
@@ -103,9 +104,27 @@ uvicorn xxx:app --host 0.0.0.0 --port 8020 \
 | 项 | 本批次 | 后续 |
 |---|---|---|
 | OpenBase→四上游（对象 1） | ✅ 代码收敛 + enforce 开关 | — |
-| RingBot→OpenBase / OpenLLM（对象 2） | 服务端侧由部署参数承载；RingBot 客户端 verify 配置列入交付说明 | RingBot 仓按同模式接入（httpx verify） |
+| RingBot→OpenBase / OpenLLM（对象 2） | ✅ v1.1.0 批次：RingBot v3.10.0 客户端 verify 接入（`app/core/upstream_tls.py`，三环境变量灰度开关） | 服务端 TLS 经部署参数承载 |
+| DPS→OpenLLM / OpenBase 事件端点（对象 4，v1.1.0 补录） | ✅ v1.1.0 批次：DPS v2.23.0 客户端 verify 接入（`src/upstream_tls.py`，`DPS_UPSTREAM_TLS_*` 三环境变量） | 服务端 TLS 经部署参数承载 |
 | OpenLLM frontend→backend（对象 3） | 浏览器路径，生产经 nginx 443 终止 | 生产部署复核 |
 | 数据库连接明文（对象 5） | 仅预留：方案记录（bolt+s / sslmode=require） | 各仓配置化收口 |
+
+**调用方接入统一模式**（RingBot/DPS 与 OpenBase `upstream_tls.py` 同构）：三环境变量（CA/cert/key）→ 材料路径缓存 SSLContext → 客户端构造注入 `verify`；未配置返回 None（零变化），材料损坏首次构建抛 `ssl.SSLError`（fail-fast，不静默降级明文）。
+
+### 4.6 排除项（v1.1.0 摸底补录）
+
+| 调用面 | 排除理由 |
+|---|---|
+| OpenBase `auth/oidc.py` 两处 | 外部 IdP，走公网 CA 体系 |
+| RingBot 语音 GPU Worker（`voice_service/providers`、`voice_clone_service`） | 基础设施算力通道，非六系统内部调用面 |
+| DPS `engines/datasource_engine.py` | 外部数据源，公网 CA 体系 |
+| OpenLLM 模型上游出站（openai_adapter / ollama_adapter / structured_output 等） | 外部模型服务（Ollama / OpenAI 兼容 API），公网 CA 体系（`app/core/http_ssl.py`） |
+| OpenMemory `security/oidc.py`、`api/sdk.py` | 前者外部 IdP；后者为对外 SDK（被调用面，非出站） |
+| OpenRAG `generation/llm.py`、`connectors/web_connector.py`、`agents/mcp/*` | LLM 上游与外部抓取为外部服务；MCP 为本仓内环回 |
+
+### 4.7 后续收口登记（OpenRAG）
+
+`src/openrag/identity/event_consumer.py::HttpEventsPollProvider`（OpenRAG→OpenBase 事件端点，同 DPS `events_pull` 形态）当前**已定义未接线**（仓内无实例化点）。接线启用时必须同步接入 verify（同 §4.6 统一模式），登记为 OpenRAG 仓 P7-01 收口条件；本仓全量回归不受影响。
 
 ## 5. 验收证据
 
@@ -132,5 +151,28 @@ uvicorn xxx:app --host 0.0.0.0 --port 8020 \
 |---|---|
 | 证书 SAN 与实际主机名不符 → 校验失败 | server SAN 默认含 localhost/127.0.0.1，容器部署经 `--server-dns` 扩展 |
 | llm_proxy 共享客户端缓存 TLS 上下文滞后于材料更换 | 材料路径变化即重建；轮换场景重启进程（Runbook 口径） |
-| 下游五仓未接入客户端 verify（RingBot 等） | 已列入 P7-01 交付说明与后续任务；enforce 开关仅覆盖 OpenBase 出站面 |
+| RingBot/DPS/OpenRAG 未全部接入客户端 verify | RingBot/DPS 已接入（v1.1.0 批次）；OpenRAG 适配器未接线，接线时收口（§4.7） |
 | 数据库明文连接 | 本批次仅预留，P7-02/P7-06 评审时按台账收口 |
+
+## 附录 A：六系统服务间调用面矩阵（v1.1.0 全量盘点）
+
+盘点口径：生产代码中的内部服务间 HTTP 出站调用（排除外部 IdP/外部数据源/基础设施算力/本仓环回；测试桩与运维脚本不计）。
+
+| 编号 | 调用方 → 被调方 | 载体（模块） | 携带凭据 | 客户端 verify 接入 |
+|---|---|---|---|---|
+| S1 | OpenBase → OpenMemory | memory_proxy ×2 / memory_retention ×1 | 身份头 + Bearer + API Key | ✅ v1.12.0 `upstream_tls.py` |
+| S2 | OpenBase → OpenLLM | llm_proxy 共享客户端 ×1（SSE/对话） | ctx-jwt-v1 + Bearer | ✅ v1.12.0 |
+| S3 | OpenBase → OpenRAG | rag_proxy ×2 + SSE ×1 | 身份头 + Bearer | ✅ v1.12.0 |
+| S4 | OpenBase → DPS | dps_proxy ×3 + 探活 ×1 | 身份头 + Bearer | ✅ v1.12.0 |
+| S5 | OpenBase → 任一上游（generic） | proxy ×1 + gateway 探活 ×1 | 同上 | ✅ v1.12.0 |
+| S6 | RingBot → OpenBase | `integrations/openbase/client.py`（共享+私有客户端） | 用户 JWT / Agent Key | ✅ v3.10.0 `app/core/upstream_tls.py` |
+| S7 | RingBot → OpenLLM | `capabilities/ai/llm_gateway.py`（rag_gateway 复用） | Bearer | ✅ v3.10.0 |
+| S8 | DPS → OpenLLM | `engines/ai_engine.py` | API Key | ✅ v2.23.0 `src/upstream_tls.py` |
+| S9 | DPS → OpenBase 事件端点 | `identity/events_pull.py` | Bearer（sk-agent 族） | ✅ v2.23.0 |
+| S10 | OpenRAG → OpenBase 事件端点 | `identity/event_consumer.py::HttpEventsPollProvider` | Bearer（identity:view） | ⏸ 适配器已定义未接线；接线时收口（§4.7） |
+| S11 | OpenLLM frontend → backend | 浏览器路径 | — | 生产经 nginx 443 终止（部署复核项） |
+| S12 | OpenLLM → OpenBase JWKS | `app/security/openbase_jwt.py::_fetch_jwks`（httpx.get） | 无凭据（仅 RSA 公钥） | ✅ v2.20.0（`OPENBASE_JWKS_TLS_*` 三配置项，随验签模块装配） |
+
+**被调方服务端 TLS**：OpenBase/OpenLLM/DPS/OpenMemory/OpenRAG/RingBot 六服务均为 FastAPI/uvicorn，经 §4.4 启动参数开启（部署配置，无代码改动）；enforce 开关置 true 前必须完成。
+
+**矩阵退出条件映射**：S1~S9 全部具备 verify 注入能力且材料配置后即生效；S10 接线时同步收口；S11 部署复核。明文内部调用归零 = 全矩阵行关闭 + `OPENBASE_INTER_MTLS_ENFORCED=true` 灰度放行。

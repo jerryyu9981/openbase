@@ -12,7 +12,7 @@
 | 评审 | 安全负责人、运维负责人（待签） |
 | 创建日期 | 2026-12-16 |
 | 最后更新 | 2026-12-16 |
-| 关联文档 | [OpenBase-密钥轮换Runbook v1.1.0](./OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-服务间mTLS实施方案 v1.0.0](../design/OpenBase-服务间mTLS实施方案-v1.0.0.md)、[OpenBase-跨系统多租户迭代计划 v1.1.3](../planning/OpenBase-跨系统多租户迭代计划-v1.1.3.md)（§5.8 P7-02） |
+| 关联文档 | [OpenBase-密钥轮换Runbook v1.1.0](./OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-服务间mTLS实施方案 v1.1.0](../design/OpenBase-服务间mTLS实施方案-v1.1.0.md)、[OpenBase-跨系统多租户迭代计划 v1.1.7](../planning/OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-02） |
 
 ### 修订历史
 
