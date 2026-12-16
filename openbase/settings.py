@@ -769,6 +769,12 @@ class Settings(BaseSettings):
     #   on     = 按委托 claims 派生上游身份头（P2 RingBot 切换后启用）
     # 仅对携带 act/scope 的短时效委托 JWT 生效；普通用户 JWT 行为完全不变。
     llm_delegation_mode: str = "shadow"
+    # 出站鉴权通道（GOV-MT P2 收口：OpenLLM 静态 Key → OpenBase 签发上下文令牌）
+    #   api_key = 既有 ``Bearer <llm_api_key>`` 通道（默认，行为零变化）
+    #   shadow  = 出站仍 API Key；旁路签发+本地验签 ctx-jwt-v1（aud=openllm）观测健康度
+    #   jwt     = 出站 Authorization 切换为 ``Bearer <ctx-jwt-v1>``（OpenLLM 侧
+    #             ctx-jwt 验签就绪后启用；身份缺失/签发失败 fail-closed）
+    llm_upstream_auth: str = "api_key"
 
     # ---- OpenRAG 对接（v1.4.4 R-380，JWT 门禁 + 上游认证转发） ----
     rag_upstream_base: str = "http://127.0.0.1:8010"

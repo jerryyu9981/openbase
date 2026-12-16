@@ -30,9 +30,15 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from openbase.core.db.session import get_db
 from openbase.core.deps.auth import get_current_user
 from openbase.core.errors import BaseError, ErrorCode
+from openbase.modules.auth.context_tokens import (
+    CONTEXT_AUDIENCE_BY_SYSTEM,
+    issue_context_token,
+    verify_context_token,
+)
 from openbase.modules.auth.delegation_tokens import (
     DELEGATION_AUDIENCE,
     DELEGATION_SCOPE,
+    DELEGATION_SCOPE_LLM,
     delegated_user_context,
     delegation_scope_allows,
     is_delegation_payload,
@@ -253,6 +259,91 @@ def _delegation_of(user: dict | None) -> dict | None:
     return delegation if isinstance(delegation, dict) else {}
 
 
+# ---------------------------------------------------------------------------
+# 出站鉴权通道（GOV-MT P2 收口：OpenLLM 静态 Key → OpenBase 签发上下文令牌）
+# ---------------------------------------------------------------------------
+
+UPSTREAM_AUTH_MODES: tuple[str, ...] = ("api_key", "shadow", "jwt")
+
+
+def _upstream_auth_mode() -> str:
+    """出站鉴权模式（api_key/shadow/jwt；非法值回落 api_key 并告警）."""
+    raw = str(get_settings().llm_upstream_auth or "").strip().lower()
+    if raw in UPSTREAM_AUTH_MODES:
+        return raw
+    logger.warning("invalid llm_upstream_auth; fallback to api_key", extra={"value": raw})
+    return "api_key"
+
+
+def _issue_upstream_context_token(user: dict | None, headers: dict[str, str]) -> str:
+    """签发面向 OpenLLM 的出站上下文令牌（ctx-jwt-v1，aud=openllm）.
+
+    claims 与出站身份头**同源**（claims 权威原则）：subject/tenant_code 取自
+    最终出站头（HEADER_USER_ID/HEADER_TENANT_ID），委托场景（mode=on）下与
+    委托身份头一致。身份缺失或 RS256 材料未配置 → fail-closed（SYS_500），
+    不静默回落静态 Key。
+
+    Args:
+        user: 入站解析的统一主体上下文（委托标记取其 delegation 块）。
+        headers: 已装配的出站请求头（身份权威来源）。
+
+    Returns:
+        JWT 字符串。
+
+    Raises:
+        BaseError: 身份缺失（SYS_500）或 RS256 签发材料未配置（SYS_500）。
+    """
+    subject = str(headers.get(HEADER_USER_ID) or "").strip()
+    tenant_code = str(headers.get(HEADER_TENANT_ID) or "").strip()
+    if not subject or not tenant_code:
+        raise BaseError(
+            ErrorCode.SYS_INTERNAL_ERROR,
+            "上下文令牌出站鉴权缺少主体/租户身份（fail-closed）",
+        )
+    try:
+        return issue_context_token(
+            subject=subject,
+            audience=CONTEXT_AUDIENCE_BY_SYSTEM["openllm"],
+            tenant_code=tenant_code,
+            scopes=[DELEGATION_SCOPE_LLM],
+            agent_id=headers.get(HEADER_AGENT_ID) or None,
+            delegated=_delegation_of(user) is not None,
+        )
+    except ValueError as exc:
+        raise BaseError(
+            ErrorCode.SYS_INTERNAL_ERROR, f"上下文令牌签发失败：{exc}"
+        ) from exc
+
+
+def _shadow_verify_upstream_auth(user: dict | None, headers: dict[str, str]) -> None:
+    """shadow 档旁路观测：签发+本地验签 ctx-jwt-v1，仅留痕不改变出站鉴权.
+
+    任何失败（材料缺失/身份缺失/验签异常）仅 WARN，不影响主流程。
+    不落令牌内容（仅 jti/租户/耗时），避免凭据写日志。
+    """
+    audience = CONTEXT_AUDIENCE_BY_SYSTEM["openllm"]
+    tenant_code = headers.get(HEADER_TENANT_ID)
+    started = time.perf_counter()
+    try:
+        token = _issue_upstream_context_token(user, headers)
+        claims = verify_context_token(token, audience=audience)
+    except Exception as exc:  # noqa: BLE001 - 影子观测不阻断主流程
+        logger.warning(
+            "llm-proxy upstream auth shadow unavailable",
+            extra={"reason": str(exc), "tenant_code": tenant_code},
+        )
+        return
+    logger.info(
+        "llm-proxy upstream auth shadow ok",
+        extra={
+            "aud": audience,
+            "tenant_code": tenant_code,
+            "jti": claims.get("jti"),
+            "elapsed_ms": round((time.perf_counter() - started) * 1000, 3),
+        },
+    )
+
+
 def _principal_only(user: dict | None) -> dict | None:
     """剥离委托块，仅保留执行主体（影子/关闭模式的实际转发身份）."""
     if not isinstance(user, dict):
@@ -322,6 +413,11 @@ def _build_upstream_headers(request: Request, user: dict | None) -> dict[str, st
     RB-DESIGN-IDENTITY-DELEGATION（P1）：委托令牌按 ``llm_delegation_mode`` 处理——
     ``on`` 用委托 claims 派生身份头；``shadow`` 只记录预期改写结果；``off`` 仅审计。
     后两者实际转发身份均为执行主体（服务），普通用户 JWT 路径完全不变。
+
+    GOV-MT P2 收口：出站鉴权按 ``llm_upstream_auth`` 选择通道——``api_key`` 维持
+    租户级静态 Key Bearer（默认，行为零变化）；``shadow`` 旁路签发+验签 ctx-jwt-v1
+    仅观测；``jwt`` 出站 Authorization 切换为 OpenBase 签发的上下文令牌
+    （aud=openllm，claims 与出站身份头同源；身份缺失/签发失败 fail-closed）。
     """
     api_key, _, _, _ = _upstream_config()
     settings = get_settings()
@@ -343,6 +439,14 @@ def _build_upstream_headers(request: Request, user: dict | None) -> dict[str, st
         },
         enforce_org_alias=settings.enforce_org_alias,
     )
+    auth_mode = _upstream_auth_mode()
+    if auth_mode == "jwt":
+        headers["Authorization"] = (
+            f"Bearer {_issue_upstream_context_token(effective_user, headers)}"
+        )
+        return headers
+    if auth_mode == "shadow":
+        _shadow_verify_upstream_auth(effective_user, headers)
     tenant_code = headers.get(HEADER_TENANT_ID)
     headers["Authorization"] = (
         f"Bearer {_select_llm_api_key(tenant_code, api_key)}"
