@@ -30,13 +30,19 @@
       {"link": "OpenBase 审计落库（api.request + proxy.outbound 双记录）", "result": "PASS（audit_logs 含 prev_hash/entry_hash 防篡改链字段，时间戳与实测请求吻合）"},
       {"link": "计量聚合（proxy/openllm/api/v1/billing/v2/cost-analysis）", "result": "200（total_prompt_tokens=90333 / completion=9463，按租户/日聚合真实计量）"},
       {"link": "OpenLLM→DPS 画像段（auto 模式隐式画像：calculate/GET/PATCH portrait）", "result": "PASS（修复 R9 后三接口全 200，profile 段注入 133 tokens，回答正确引用画像偏好标签；startup 自检码值映射告警消除）"},
-      {"link": "服务 Key（ob_k_）通道全场景（签发/直调/防绕过/越权/吊销）", "result": "PASS（A 全租户 Key 直调 /proxy/openrag → 200；B 租户限定 Key 直调带 X-Tenant-ID → 403 tenant_required（get_current_tenant 仅受信来源采信头，防绕过门禁按设计工作），经受信来源 X-Proxy-Source → 200；C scope 越权调 openllm → 403；D 按稳定 id 吊销 DELETE /auth/api-keys/by-id/{id} → 200 后原 Key → 401，即时失效）"}
+      {"link": "服务 Key（ob_k_）通道全场景（签发/直调/防绕过/越权/吊销）", "result": "PASS（A 全租户 Key 直调 /proxy/openrag → 200；B 租户限定 Key 直调带 X-Tenant-ID → 403 tenant_required（get_current_tenant 仅受信来源采信头，防绕过门禁按设计工作），经受信来源 X-Proxy-Source → 200；C scope 越权调 openllm → 403；D 按稳定 id 吊销 DELETE /auth/api-keys/by-id/{id} → 200 后原 Key → 401，即时失效）"},
+      {"link": "OpenBase 前端写路径浏览器走查（Playwright，localhost:5166 本地登录）", "result": "PASS（知识库：创建对话框 → POST /api/v1/rag-proxy/collections 200 → 列表确认 → 删除 200 → 列表确认消失；记忆：/memory/write 表单 → POST /api/v1/memory-proxy/remember 200 → memory_id 返回 → 列表页确认内容出现；测试数据已清理）"},
+      {"link": "OIDC 授权码流（前端 5166 登录页「OIDC 统一登录」按钮全浏览器流）", "result": "PASS（authorize 8090 → IdP 登录并授权 → callback 签发 RS256 令牌 sub=5 oidc-admin → 回跳前端；注意按钮文本「OIDC 统一登录」与本地登录「登 录」并存）"},
+      {"link": "RingBot 会话记忆沉淀闭环（remember → recall → v2 chat 记忆注入 → 清理）", "result": "PASS（修复 R10 后：POST /api/memory/subjects/{id}/remember 200（委托令牌通道）→ recall 命中 → POST /api/v2/assistant/chat/send 200（需 Bearer）relatedMemories=5 含验证口令、回答正确引用记忆内容；清理 hard forget 200。ragError=OpenBaseError 为该主体未配置知识库的预期降级，不影响记忆路）"}
     ],
     "behavioral_notes": [
       "memory-proxy remember 的 user_id 与身份 claims 不一致 → PERM_CLAIM_MISMATCH（委托防串写门禁按设计工作）",
       "RingBot LLM 预热窗口 10s（VOICE_LLM_WARMUP_TIMEOUT_SECONDS）小于 deepseek-v4-flash 首响 → 预热记失败属性能项，链路本身 200（OpenLLM 侧完成生成返回 200）",
       "OpenLLM→DPS 画像段 403 已修复（R9，见 regressions_found_and_fixed）；剩余已知漂移仅 DEFAULT_LLM_MODEL=qwen3:0.6b 未注册（可用 qwen2.5:0.5b 等替代，依赖默认模型的调用需显式选择模型）",
-      "通用代理 openllm 腿转发需带上游完整路径前缀（/api/v1/...），SLOW_PATH_HINTS 中 billing/v2 由此路径抵达"
+      "通用代理 openllm 腿转发需带上游完整路径前缀（/api/v1/...），SLOW_PATH_HINTS 中 billing/v2 由此路径抵达",
+      "RingBot v2 assistant chat/send 需携带 RingBot 登录 Bearer（未带 → 401 RB-AUTH-UNAUTHORIZED）；ragError=OpenBaseError 为该主体未配置知识库时的预期组件级降级，记忆路与 LLM 回答不受影响",
+      "OpenMemory memory_type 契约为 Literal[auto/session/persistent/episode]，业务类型（如 general/emotion/preference）须归一后再出站（RingBot _normalize_memory_type 已覆盖）",
+      "E2E 数据卫生：全部测试记忆（subject 域/136 用户域）经委托/用户 JWT hard forget 清理；RingBot 本地 assistant 会话表为累积测试数据，已全量清空（20 条）"
     ]
   },
   "regressions_found_and_fixed": [
@@ -103,6 +109,13 @@
       "root_cause": "DPS 独立码空间（platform.organization/tenant：dps-org-001/dps-tenant-001）与 OpenLLM 出站码空间无桥接——出站 X-Org-ID 有两个源码值：ctx 令牌 tenant-1 与 OpenLLM 缺省隔离域 uuid 11111111-…（org_alias 缺省，dps_code_map_miss 留痕），均未配置 DPS_ORG_CODE_MAP/DPS_TENANT_CODE_MAP 映射",
       "fix": "OpenLLM backend/.env 配置双源码值互译映射（两映射键集合一致，startup_alignment 校验通过）：{tenant-1, 11111111-…} → dps-org-001/dps-tenant-001（.env 不入库）",
       "verification": "重启后 portrait calculate/GET/PATCH 全 200，profile 段注入 133 tokens，回答正确引用画像偏好标签（RingBot 外呼）；startup 自检漂移 2→1 项"
+    },
+    {
+      "id": "R10",
+      "symptom": "RingBot 记忆沉淀闭环失败：remember 500 PERM_CLAIM_MISMATCH（field=agent_id），recall 空结果，记忆写入/召回/清理全链路不可用",
+      "root_cause": "本批次 VOICE_LLM_DELEGATION_ENABLED=1 后，RingBot memory remember/recall/forget 全部走委托令牌通道（_DELEGATION_BY_ROUTE）；OpenBase 委托令牌 act.sub=服务 Key 名（ringbot-voice-delegation-p3），出站 X-Agent-Id=act.sub 为权威执行 agent 身份（delegation_tokens.py 设计约定），而 RingBot 请求体仍断言 agent_id='ringbot' → OpenMemory P4-02 claims 一致性校验 fail-closed 403",
+      "fix": "RingBot client.py 新增 _memory_delegation_route_active 判定：委托路由激活时出站 payload 不携带 agent_id（OpenMemory 按 claims 补齐，gov-mt spec §5.5）；委托未启用保持既有语义。新增单测 4 用例 TDD（RingBot feature/v3.8.0-multitenant-candidates 3476a0b 已推三远程）",
+      "verification": "重启 RingBot 后端后 E2E：remember 200 → recall 命中 → v2 chat send 200（relatedMemories 注入命中，回答正确引用记忆口令）→ hard forget 200；tests/memory + client 隔离回归 138 passed"
     }
   ],
   "backend_endpoint_matrix": {
