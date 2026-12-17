@@ -5,20 +5,21 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-OPS-SECRET-INVENTORY-001 |
-| 文档版本 | v1.0.0 |
+| 文档版本 | v1.0.1 |
 | 状态 | [Review] 待安全、运维负责人评审 |
 | 适用阶段 | Step 5 部署与运维（P7-02 交付物：密钥台账） |
 | 编制 | AI（开发会话） |
 | 评审 | 安全负责人、运维负责人（待签） |
 | 创建日期 | 2026-12-16 |
-| 最后更新 | 2026-12-16 |
-| 关联文档 | [OpenBase-密钥轮换Runbook v1.1.0](./OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-服务间mTLS实施方案 v1.2.1](../design/OpenBase-服务间mTLS实施方案-v1.2.1.md)（附录 B 本机联调：服务/客户端证书材料实证）、[OpenBase-跨系统多租户迭代计划 v1.1.7](../planning/OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-02） |
+| 最后更新 | 2026-12-17 |
+| 关联文档 | [OpenBase-密钥轮换Runbook v1.2.0](./OpenBase-密钥轮换Runbook-v1.2.0.md)、[OpenBase-密钥轮换与吊销演练记录 v1.0.0](./OpenBase-密钥轮换与吊销演练记录-v1.0.0.md)（P7-02 ②③ 真机演练）、[OpenBase-服务间mTLS实施方案 v1.2.1](../design/OpenBase-服务间mTLS实施方案-v1.2.1.md)（附录 B 本机联调：服务/客户端证书材料实证）、[OpenBase-跨系统多租户迭代计划 v1.1.7](../planning/OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-02） |
 
 ### 修订历史
 
 | 版本 | 日期 | 修改人 | 修改摘要 |
 |---|---|---|---|
 | v1.0.0 | 2026-12-16 | AI | 首版：六仓密钥类型/存储/注入/轮换/吊销矩阵、90 天轮换策略与到期检查机制（verify_secrets_age）、SecretsProvider 托管抽象层设计、manifest 模板 |
+| v1.0.1 | 2026-12-17 | AI | P7-02 演练收口同步：关联文档更新（Runbook 升 v1.2.0、新增演练记录 v1.0.0）；RS256 轮换/吊销流程经真机演练实证（OpenLLM 侧吊销同步 mTLS 缺口已整改，见 OpenLLM v2.20.1） |
 
 ---
 

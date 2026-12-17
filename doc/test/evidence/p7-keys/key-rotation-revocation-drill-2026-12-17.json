@@ -1,0 +1,316 @@
+{
+  "test_id": "P7-02-KEY-ROTATION-REVOCATION-DRILL",
+  "started_at": "2026-12-17T14:13:47.963+08:00",
+  "kids": {
+    "old": "ob-ctx-2026b",
+    "new": "ob-ctx-2027a"
+  },
+  "drill_params": {
+    "jwks_cache_ttl_seconds": 10,
+    "revocation_sync_interval_seconds": 10
+  },
+  "finished_at": "2026-12-17T14:16:14.928+08:00",
+  "environment": {
+    "mode": "本机真机演练（OpenBase 8443 + OpenLLM 8445，TLS/mTLS，共享 PG）",
+    "openbase_kid_sequence": [
+      {
+        "phase": "A",
+        "kid": "ob-ctx-2026b",
+        "extras": []
+      },
+      {
+        "phase": "B",
+        "kid": "ob-ctx-2027a",
+        "extras": [
+          "ob-ctx-2026b"
+        ]
+      },
+      {
+        "phase": "C",
+        "kid": "ob-ctx-2027a",
+        "extras": []
+      },
+      {
+        "phase": "D(回退)",
+        "kid": "ob-ctx-2026b",
+        "extras": [
+          "ob-ctx-2027a"
+        ]
+      },
+      {
+        "phase": "E/F",
+        "kid": "ob-ctx-2027a",
+        "extras": []
+      }
+    ],
+    "openllm": {
+      "jwks_url": "https://127.0.0.1:8443/.well-known/jwks.json",
+      "jwks_cache_ttl_seconds": 10,
+      "revocations_sync_interval_seconds": 10,
+      "subject_map": "ob_user_int_id -> openllm_local_uuid"
+    },
+    "openbase_outbound": {
+      "mode": "jwt（ctx-jwt-v1，aud=openllm）",
+      "upstream": "https://127.0.0.1:8445",
+      "tls": "OPENBASE_UPSTREAM_TLS_*"
+    }
+  },
+  "checks": [
+    {
+      "name": "S1_openllm_register_local_user",
+      "status": "PASS",
+      "detail": "register -> 201 id=a4d89634...",
+      "at": "2026-12-17T14:14:07.356+08:00"
+    },
+    {
+      "name": "R1_jwks_single_old_kid",
+      "status": "PASS",
+      "detail": "JWKS kids=['ob-ctx-2026b']",
+      "at": "2026-12-17T14:14:21.784+08:00",
+      "kids": [
+        "ob-ctx-2026b"
+      ]
+    },
+    {
+      "name": "S2_openbase_admin_login",
+      "status": "PASS",
+      "detail": "login -> 200",
+      "at": "2026-12-17T14:14:22.430+08:00"
+    },
+    {
+      "name": "S3_tenant_ready",
+      "status": "PASS",
+      "detail": "tenant_code=tenant-1 id=1",
+      "at": "2026-12-17T14:14:22.569+08:00"
+    },
+    {
+      "name": "S4_openbase_drill_user",
+      "status": "PASS",
+      "detail": "user id=140",
+      "at": "2026-12-17T14:14:22.932+08:00"
+    },
+    {
+      "name": "S5_drill_user_login",
+      "status": "PASS",
+      "detail": "login -> 200",
+      "at": "2026-12-17T14:14:23.289+08:00"
+    },
+    {
+      "name": "S6_sync_service_key_issued",
+      "status": "PASS",
+      "detail": "issue -> 200 key_id=b5ffdc94d79a48eab86ac77ad6e4c475",
+      "at": "2026-12-17T14:14:23.340+08:00"
+    },
+    {
+      "name": "S7_revocations_api_with_service_key",
+      "status": "PASS",
+      "detail": "GET /revocations -> 200（服务 Key 通道可用）",
+      "at": "2026-12-17T14:14:23.424+08:00"
+    },
+    {
+      "name": "S8_probe_endpoint_calibrated",
+      "status": "PASS",
+      "detail": "probe=/openllm/v1/models（无凭据 401 / 本地凭据 200）",
+      "at": "2026-12-17T14:14:42.730+08:00"
+    },
+    {
+      "name": "A1_jwks_old_kid_only",
+      "status": "PASS",
+      "detail": "JWKS kids=['ob-ctx-2026b']",
+      "at": "2026-12-17T14:14:56.708+08:00",
+      "kids": [
+        "ob-ctx-2026b"
+      ]
+    },
+    {
+      "name": "A2_llm_proxy_models_via_ctx_old_kid",
+      "status": "PASS",
+      "detail": "llm-proxy /models ×3 -> [200, 200, 200]（ctx-jwt-v1 kid=ob-ctx-2026b 真链路）",
+      "at": "2026-12-17T14:14:57.642+08:00",
+      "statuses": [
+        200,
+        200,
+        200
+      ]
+    },
+    {
+      "name": "A3_openllm_direct_ctx_old_kid",
+      "status": "PASS",
+      "detail": "OpenLLM 直连 ctx(kid=ob-ctx-2026b) -> 200",
+      "at": "2026-12-17T14:14:57.812+08:00"
+    },
+    {
+      "name": "B1_jwks_dual_kid_overlap",
+      "status": "PASS",
+      "detail": "JWKS kids=['ob-ctx-2027a', 'ob-ctx-2026b']（重叠窗口）",
+      "at": "2026-12-17T14:15:12.783+08:00",
+      "kids": [
+        "ob-ctx-2027a",
+        "ob-ctx-2026b"
+      ]
+    },
+    {
+      "name": "B2_llm_proxy_models_via_ctx_new_kid_zero_failure",
+      "status": "PASS",
+      "detail": "llm-proxy /models ×3 -> [200, 200, 200]（新 kid 签发 + OpenLLM 未知 kid 强刷 JWKS，轮换零失败）",
+      "at": "2026-12-17T14:15:13.617+08:00",
+      "statuses": [
+        200,
+        200,
+        200
+      ]
+    },
+    {
+      "name": "B3_openllm_inflight_old_kid_still_valid",
+      "status": "PASS",
+      "detail": "重叠窗口内旧 kid 在途 ctx -> 200（零失败语义）",
+      "at": "2026-12-17T14:15:13.717+08:00"
+    },
+    {
+      "name": "C1_jwks_new_kid_only",
+      "status": "PASS",
+      "detail": "JWKS kids=['ob-ctx-2027a']",
+      "at": "2026-12-17T14:15:29.349+08:00",
+      "kids": [
+        "ob-ctx-2027a"
+      ]
+    },
+    {
+      "name": "C2b_llm_proxy_models_after_retire",
+      "status": "PASS",
+      "detail": "重登后 llm-proxy /models -> 200",
+      "at": "2026-12-17T14:15:30.069+08:00"
+    },
+    {
+      "name": "C3_openllm_old_kid_fail_closed_after_retire",
+      "status": "PASS",
+      "detail": "旧 kid 下线后 ctx -> 401（401 fail-closed，收敛 0.1s，含 JWKS 缓存 10s 演练参数）",
+      "at": "2026-12-17T14:15:30.158+08:00",
+      "elapsed_s": 0.1
+    },
+    {
+      "name": "D1_rollback_jwks_dual_kid",
+      "status": "PASS",
+      "detail": "回退后 JWKS kids=['ob-ctx-2026b', 'ob-ctx-2027a']",
+      "at": "2026-12-17T14:15:45.120+08:00",
+      "kids": [
+        "ob-ctx-2026b",
+        "ob-ctx-2027a"
+      ]
+    },
+    {
+      "name": "D2_rollback_llm_proxy_recovered",
+      "status": "PASS",
+      "detail": "回退后 llm-proxy /models -> 200（JWKS 缓存窗口内恢复）",
+      "at": "2026-12-17T14:15:45.716+08:00"
+    },
+    {
+      "name": "D3_rollback_inflight_new_kid_still_valid",
+      "status": "PASS",
+      "detail": "回退期新 kid 在途 ctx -> 200（零失败）",
+      "at": "2026-12-17T14:15:45.805+08:00"
+    },
+    {
+      "name": "E1_final_jwks_new_kid_only",
+      "status": "PASS",
+      "detail": "JWKS kids=['ob-ctx-2027a']",
+      "at": "2026-12-17T14:16:00.793+08:00",
+      "kids": [
+        "ob-ctx-2027a"
+      ]
+    },
+    {
+      "name": "E2a_stale_old_kid_token_fail_closed_final",
+      "status": "PASS",
+      "detail": "回退收敛后旧 kid 用户令牌 /me -> 401（fail-closed）",
+      "at": "2026-12-17T14:16:00.798+08:00"
+    },
+    {
+      "name": "E2b_final_llm_proxy_ok",
+      "status": "PASS",
+      "detail": "新 kid 令牌 llm-proxy /models -> 200",
+      "at": "2026-12-17T14:16:01.508+08:00"
+    },
+    {
+      "name": "E3_old_private_key_retired",
+      "status": "PASS",
+      "detail": "旧私钥移出挂载目录 -> retired/（销毁登记见演练记录）",
+      "at": "2026-12-17T14:16:01.536+08:00"
+    },
+    {
+      "name": "E4_call_ok_after_retirement",
+      "status": "PASS",
+      "detail": "旧私钥退役后 llm-proxy /models -> 200",
+      "at": "2026-12-17T14:16:01.653+08:00"
+    },
+    {
+      "name": "F0_openllm_baseline_ctx_active_subject",
+      "status": "PASS",
+      "detail": "OpenLLM 直连 ctx（主体 active 基线） -> 200",
+      "at": "2026-12-17T14:16:01.763+08:00"
+    },
+    {
+      "name": "F1a_revoke_target_key_issued",
+      "status": "PASS",
+      "detail": "issue -> 200 key_id=42e10a1985f74839a16d6ecd1e03ec14",
+      "at": "2026-12-17T14:16:01.866+08:00"
+    },
+    {
+      "name": "F1b_revoke_target_key_usable",
+      "status": "PASS",
+      "detail": "吊销前 GET /revocations -> 200",
+      "at": "2026-12-17T14:16:01.933+08:00"
+    },
+    {
+      "name": "F1c_revoke_target_key_401_immediate",
+      "status": "PASS",
+      "detail": "DELETE -> 200；吊销后原 Key 调用 -> 401（即时，84ms）",
+      "at": "2026-12-17T14:16:02.017+08:00",
+      "elapsed_ms": 84
+    },
+    {
+      "name": "F2a_subject_active_before_revoke",
+      "status": "PASS",
+      "detail": "GET /me -> 200",
+      "at": "2026-12-17T14:16:02.051+08:00"
+    },
+    {
+      "name": "F2b_subject_revoked_openbase_401_immediate",
+      "status": "PASS",
+      "detail": "PUT status=0 -> 200；原令牌 /me -> 401（即时，150ms）",
+      "at": "2026-12-17T14:16:02.201+08:00",
+      "elapsed_ms": 150
+    },
+    {
+      "name": "F2c_llm_proxy_rejects_revoked_subject",
+      "status": "PASS",
+      "detail": "吊销主体 llm-proxy -> 401",
+      "at": "2026-12-17T14:16:02.208+08:00"
+    },
+    {
+      "name": "F3_downstream_revocation_propagation_401",
+      "status": "PASS",
+      "detail": "OpenLLM ctx -> 401（自主主体停用起 10.6s，同步间隔 10s；契约 ≤60s / 验收 ≤300s）",
+      "at": "2026-12-17T14:16:12.814+08:00",
+      "elapsed_s": 10.6,
+      "limit_contract_s": 60,
+      "limit_acceptance_s": 300
+    },
+    {
+      "name": "F4_revocation_snapshot_contains_suspended_subject",
+      "status": "PASS",
+      "detail": "增量快照 sub=140 status=suspended",
+      "at": "2026-12-17T14:16:12.872+08:00",
+      "entry": {
+        "sub": "140",
+        "sub_type": "user",
+        "status": "suspended",
+        "token_version": 0,
+        "tenant_code": "tenant-1",
+        "updated_at": 1797488162.091588
+      }
+    }
+  ],
+  "passed": 35,
+  "failed": 0
+}

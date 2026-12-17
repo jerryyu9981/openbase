@@ -12,7 +12,7 @@
 | 评审 | 架构负责人、安全负责人（待签） |
 | 创建日期 | 2026-12-16 |
 | 最后更新 | 2026-12-17 |
-| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.7](./OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook](../operation/OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.2.1](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.2.1.md) |
+| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.7](./OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook v1.2.0](../operation/OpenBase-密钥轮换Runbook-v1.2.0.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.3.0](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.3.0.md) |
 
 ### 修订历史
 
