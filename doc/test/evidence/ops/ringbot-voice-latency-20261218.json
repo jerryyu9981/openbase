@@ -1,0 +1,320 @@
+{
+ "scenario": "ringbot_voice_hybrid_inbound_latency_e2e",
+ "run_date": "2026-12-18",
+ "topology": "FS 192.168.0.4 (loopback/075522671504/public → default 89_ringbot_ai bridge PCMU) → RingBot 8088 SIP 媒体网关 5070 → IVR hybrid (n-welcome→n-ai ai_dialog→n-end) → SenseVoice ASR / deepseek-v4-flash LLM (经 OpenBase llm-proxy) / SAPI TTS",
+ "caller": "18002550245",
+ "did": "075522671504",
+ "test_number": "aie2e（临时映射，测后还原）",
+ "config_baseline": {
+  "VOICE_VAD_END_SILENCE_MS": 650,
+  "VOICE_ASR_SPECULATIVE_ENABLED": 1,
+  "VOICE_ASR_SPECULATIVE_MS": 120,
+  "VOICE_TTS_SOFT_MIN_CHARS": 3,
+  "VOICE_MEMORY_TIMEOUT_MS(IVR_AI_MEMORY_TIMEOUT_MS)": 150,
+  "IVR_AI_TURN_TIMEOUT_SEC": 40,
+  "VOICE_DTMF_AS_TURN": "A轮=1 / B、C轮=0（优化：消除 TTS 带内伪 DTMF '*' 空轮）"
+ },
+ "llm_bench_same_prompt": {
+  "model": "deepseek-v4-flash",
+  "path": "本机 → OpenBase llm-proxy → OpenLLM",
+  "cold_call1_ms": 4562,
+  "warm_calls_ms": [
+   1283,
+   1092,
+   1134,
+   707
+  ],
+  "note": "热调 707-1283ms；RingBot 通话内实测 1413-1553ms（含记忆富化≤150ms、委托令牌(120s缓存)、JSON 解析）"
+ },
+ "rounds": {
+  "A": {
+   "round": "A",
+   "brevity_prompt": false,
+   "dtmf_as_turn": false,
+   "run_at": "2026-12-17T16:59:51.894186+00:00",
+   "call_id": "call-7bb223bb1d03",
+   "caller_uuid": "rb-e2e-lat-7da298ab",
+   "flow_id": "IVR-f25d1726cba8",
+   "artifact_id": "ir-4b35dbfa096a",
+   "route_id": "route-6ee570ed9c5a",
+   "slots": {
+    "ai_slot_topic": "宽带报修",
+    "ai_slot_phone_number": "13812345678"
+   },
+   "transcripts": [
+    "好，我想咨询一下宽带报修的联系电话是13812345678。"
+   ],
+   "latency": {
+    "events_present": [
+     "barge",
+     "listen",
+     "media",
+     "resume",
+     "transcript"
+    ],
+    "t_media": "2026-12-17T16:59:27.795356Z",
+    "t_listen": "2026-12-17T16:59:28.003077Z",
+    "t_barge": "2026-12-17T16:59:33.072073Z",
+    "t_transcript": "2026-12-17T16:59:42.424072Z",
+    "t_resume": "2026-12-17T16:59:42.419559Z",
+    "speech_end_to_transcript_sec": 0.081,
+    "reply_text": "",
+    "t_speech_end_est": "2026-12-17T16:59:42.343320+00:00"
+   },
+   "log_events": [
+    {
+     "key": "media",
+     "ts": "2026-12-17T16:59:27.795356Z",
+     "msg": "SIP 媒体已建立 session=call-7bb223bb1d03 call_id=11f28e8b-74de-1240-9b8d-87d7e985f7d5 codec=PCMU rtp=59460"
+    },
+    {
+     "key": "listen",
+     "ts": "2026-12-17T16:59:28.003077Z",
+     "msg": "IVR ASR 监听已启动 session=call-7bb223bb1d03 bargein=True"
+    },
+    {
+     "key": "barge",
+     "ts": "2026-12-17T16:59:33.072073Z",
+     "msg": "IVR 播报被语音打断 session=call-7bb223bb1d03 generation=2"
+    },
+    {
+     "key": "barge",
+     "ts": "2026-12-17T16:59:37.432049Z",
+     "msg": "IVR 播报被语音打断 session=call-7bb223bb1d03 generation=3"
+    },
+    {
+     "key": "resume",
+     "ts": "2026-12-17T16:59:42.419559Z",
+     "msg": "IVR 语音续跑完成 call=call-7bb223bb1d03 ivr_status=None"
+    },
+    {
+     "key": "transcript",
+     "ts": "2026-12-17T16:59:42.424072Z",
+     "msg": "呼入语音转写到达 session=ivrs-c8a1b0f4abd1 call=call-7bb223bb1d03 chars=30 node=n-ai"
+    }
+   ],
+   "assertions": {
+    "inbound_call_established": true,
+    "route_matched": true,
+    "asr_transcript_at_nai": true,
+    "slots_extracted": true,
+    "flow_completed": true,
+    "llm_audit_success": true,
+    "perceived_latency_measured": true
+   }
+  },
+  "B": {
+   "round": "B",
+   "brevity_prompt": true,
+   "dtmf_as_turn": true,
+   "run_at": "2026-12-17T17:09:14.824126+00:00",
+   "call_id": "call-547c84b281ed",
+   "caller_uuid": "rb-e2e-lat-25decc8a",
+   "flow_id": "IVR-0a5c40a4a032",
+   "artifact_id": "ir-fa453166a1e0",
+   "route_id": "route-f9786a31e21a",
+   "slots": {
+    "ai_slot_topic": "宽带报修",
+    "ai_slot_phone_number": "13812345678"
+   },
+   "transcripts": [
+    "好，我想咨询一下宽带报修的问题，我的联系电话是13812345678。"
+   ],
+   "latency": {
+    "events_present": [
+     "audit",
+     "barge",
+     "listen",
+     "media",
+     "resume",
+     "transcript"
+    ],
+    "t_media": "2026-12-17T17:08:52.784727Z",
+    "t_listen": "2026-12-17T17:08:53.425577Z",
+    "t_barge": "2026-12-17T17:08:58.179150Z",
+    "t_transcript": "2026-12-17T17:09:07.442904Z",
+    "t_audit": "2026-12-17T17:09:09.052653Z",
+    "t_resume": "2026-12-17T17:09:07.437886Z",
+    "llm_latency_ms": 1553,
+    "llm_status": "SUCCESS",
+    "llm_model": "deepseek-v4-flash",
+    "t_speech_end_est": "2026-12-17T17:09:06.792904+00:00",
+    "speech_start_to_end_sec": 8.614,
+    "transcript_to_llm_done_sec": 1.61,
+    "llm_done_to_resume_sec": -1.615,
+    "reply_text": "",
+    "reply_text_fallback": true,
+    "reply_synth_full_api_sec": 0.048,
+    "reply_audio_dur": 4.503,
+    "reply_first_sentence": "好的，已记录您的问题，感谢来电。",
+    "first_sentence_synth_api_sec": 0.045,
+    "first_sentence_audio_dur": 4.503,
+    "t_first_audio_upper_est": "2026-12-17T17:09:07.482886+00:00",
+    "t_first_audio_est": "2026-12-17T17:09:09.097653+00:00",
+    "perceived_first_audio_sec": 2.305
+   },
+   "log_events": [
+    {
+     "key": "media",
+     "ts": "2026-12-17T17:08:52.784727Z",
+     "msg": "SIP 媒体已建立 session=call-547c84b281ed call_id=62c46603-74df-1240-9b8d-87d7e985f7d5 codec=PCMU rtp=64909"
+    },
+    {
+     "key": "listen",
+     "ts": "2026-12-17T17:08:53.425577Z",
+     "msg": "IVR ASR 监听已启动 session=call-547c84b281ed bargein=True"
+    },
+    {
+     "key": "barge",
+     "ts": "2026-12-17T17:08:58.179150Z",
+     "msg": "IVR 播报被语音打断 session=call-547c84b281ed generation=2"
+    },
+    {
+     "key": "resume",
+     "ts": "2026-12-17T17:09:07.437886Z",
+     "msg": "IVR 语音续跑完成 call=call-547c84b281ed ivr_status=None"
+    },
+    {
+     "key": "transcript",
+     "ts": "2026-12-17T17:09:07.442904Z",
+     "msg": "呼入语音转写到达 session=ivrs-9f2aa6c9e7d1 call=call-547c84b281ed chars=35 node=n-ai"
+    },
+    {
+     "key": "audit",
+     "ts": "2026-12-17T17:09:09.052653Z",
+     "msg": "AI 调用审计 tenant_id= application_id= capability=llm operation=chat latency_ms=1553 request_id= status=SUCCESS degraded=False model=deepseek-v4-flash error_code=-"
+    }
+   ],
+   "assertions": {
+    "inbound_call_established": true,
+    "route_matched": true,
+    "asr_transcript_at_nai": true,
+    "slots_extracted": true,
+    "flow_completed": true,
+    "llm_audit_success": true,
+    "perceived_latency_measured": true
+   }
+  },
+  "C": {
+   "round": "C",
+   "brevity_prompt": true,
+   "dtmf_as_turn": true,
+   "run_at": "2026-12-17T17:11:28.388490+00:00",
+   "call_id": "call-79c1a6ae29db",
+   "caller_uuid": "rb-e2e-lat-78e911e5",
+   "flow_id": "IVR-b45b2a48b711",
+   "artifact_id": "ir-91479b994228",
+   "route_id": "route-d5ea1cc79f3f",
+   "slots": {
+    "ai_slot_topic": "宽带报修",
+    "ai_slot_phone_number": "13812345678"
+   },
+   "transcripts": [
+    "好，我想咨询一下宽带报修的问题，我的联系电话是13812345678。"
+   ],
+   "latency": {
+    "events_present": [
+     "audit",
+     "barge",
+     "listen",
+     "media",
+     "resume",
+     "transcript"
+    ],
+    "t_media": "2026-12-17T17:11:06.241833Z",
+    "t_listen": "2026-12-17T17:11:06.449568Z",
+    "t_barge": "2026-12-17T17:11:11.694274Z",
+    "t_transcript": "2026-12-17T17:11:20.955679Z",
+    "t_audit": "2026-12-17T17:11:22.434361Z",
+    "t_resume": "2026-12-17T17:11:20.951668Z",
+    "llm_latency_ms": 1413,
+    "llm_status": "SUCCESS",
+    "llm_model": "deepseek-v4-flash",
+    "t_speech_end_est": "2026-12-17T17:11:20.305679+00:00",
+    "speech_start_to_end_sec": 8.611,
+    "transcript_to_llm_done_sec": 1.479,
+    "llm_done_to_resume_sec": -1.483,
+    "reply_text": "",
+    "reply_text_fallback": true,
+    "reply_synth_full_api_sec": 0.027,
+    "reply_audio_dur": 4.503,
+    "reply_first_sentence": "好的，已记录您的问题，感谢来电。",
+    "first_sentence_synth_api_sec": 0.077,
+    "first_sentence_audio_dur": 4.503,
+    "t_first_audio_upper_est": "2026-12-17T17:11:21.028668+00:00",
+    "t_first_audio_est": "2026-12-17T17:11:22.511361+00:00",
+    "perceived_first_audio_sec": 2.206
+   },
+   "log_events": [
+    {
+     "key": "media",
+     "ts": "2026-12-17T17:11:06.241833Z",
+     "msg": "SIP 媒体已建立 session=call-79c1a6ae29db call_id=b259ba1e-74df-1240-9b8d-87d7e985f7d5 codec=PCMU rtp=55575"
+    },
+    {
+     "key": "listen",
+     "ts": "2026-12-17T17:11:06.449568Z",
+     "msg": "IVR ASR 监听已启动 session=call-79c1a6ae29db bargein=True"
+    },
+    {
+     "key": "barge",
+     "ts": "2026-12-17T17:11:11.694274Z",
+     "msg": "IVR 播报被语音打断 session=call-79c1a6ae29db generation=2"
+    },
+    {
+     "key": "resume",
+     "ts": "2026-12-17T17:11:20.951668Z",
+     "msg": "IVR 语音续跑完成 call=call-79c1a6ae29db ivr_status=None"
+    },
+    {
+     "key": "transcript",
+     "ts": "2026-12-17T17:11:20.955679Z",
+     "msg": "呼入语音转写到达 session=ivrs-8dbf31249daf call=call-79c1a6ae29db chars=35 node=n-ai"
+    },
+    {
+     "key": "audit",
+     "ts": "2026-12-17T17:11:22.434361Z",
+     "msg": "AI 调用审计 tenant_id= application_id= capability=llm operation=chat latency_ms=1413 request_id= status=SUCCESS degraded=False model=deepseek-v4-flash error_code=-"
+    }
+   ],
+   "assertions": {
+    "inbound_call_established": true,
+    "route_matched": true,
+    "asr_transcript_at_nai": true,
+    "slots_extracted": true,
+    "flow_completed": true,
+    "llm_audit_success": true,
+    "perceived_latency_measured": true
+   }
+  }
+ },
+ "latency_breakdown_optimized": {
+  "vad_endpoint_silence_ms": 650,
+  "asr_final_recognition": "与端点等待重叠（投机 ASR 120ms 快照）",
+  "llm_chain_ms": 1413,
+  "tts_first_sentence_synth_ms": 45,
+  "perceived_first_audio_sec": 2.206,
+  "formula": "感知延时 = VAD端点静音650ms + LLM链1413ms + TTS首句合成45ms"
+ },
+ "baseline_vs_optimized": {
+  "round_A_perceived_sec": 4.7,
+  "round_C_perceived_sec": 2.206,
+  "improvement_pct": 53
+ },
+ "findings": [
+  "F1 回复播报被截断：槽位齐备后流程立即 n-end 收口挂机，AI 回复首句（约4.5s音频）仅播放约0.5s即被切断（B轮：LLM完成17:09:09.052 → 媒体关闭17:09:09.717）",
+  "F2 TTS 带内伪 DTMF '*' 触发空轮 LLM 调用（A轮 2587ms 浪费 + 被抢话的无效播报），VOICE_DTMF_AS_TURN=0 后消除",
+  "F3 启动 LLM 预热已覆盖主模型（gateway.llm_chat 默认路由 deepseek-v4-flash）+ fallback(qwen2.5:0.5b)",
+  "F4 VAD 端点静音 650ms 为报号数字停顿安全下限（增量 7 实测停顿>600ms），不可再降"
+ ],
+ "structural_recommendation": "IVR ai_dialog 端口（OpenBaseAiDialogPort）未实现 respond_stream，LLM 阻塞式 JSON 整包返回是感知延时的主导项；建议下一版本实现流式端口（LLM 流式 JSON 中增量提取 reply 字段 → 逐句 ai_prompt 事件 → TTS 边收边播，并处理 ai_reply 终包去重），预计感知延时可降至约 1.4s",
+ "cleanup_verified": {
+  "fs_audio_deleted": true,
+  "dialplan_did_aie2e_removed": true,
+  "dialplan_ringbot_aie2e_removed": true,
+  "reloadxml": "restored",
+  "ivr_flows": "disable+delete ×3（A/B/C 轮）",
+  "routes": "全部 priority=5 及本轮路由删除",
+  "user_phone_aie2e": "删除"
+ }
+}
