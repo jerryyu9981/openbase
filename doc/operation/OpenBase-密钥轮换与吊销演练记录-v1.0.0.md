@@ -9,7 +9,7 @@
 | 状态 | [Approved]（AI 编码助手执行，用户批准的本机真机演练） |
 | 适用阶段 | P7-02 密钥治理（待办 ②轮换演练 / ③吊销演练） |
 | 执行依据 | [OpenBase-密钥轮换Runbook v1.2.0](./OpenBase-密钥轮换Runbook-v1.2.0.md) §4.2 / §4.3 / §9 |
-| 关联文档 | [OpenBase-全系统密钥台账 v1.0.1](./OpenBase-全系统密钥台账-v1.0.1.md)、[OpenBase-服务间mTLS实施方案 v1.2.1](../design/OpenBase-服务间mTLS实施方案-v1.2.1.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.3.0](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.3.0.md) |
+| 关联文档 | [OpenBase-全系统密钥台账 v1.0.2](./OpenBase-全系统密钥台账-v1.0.2.md)、[OpenBase-服务间mTLS实施方案 v1.2.1](../design/OpenBase-服务间mTLS实施方案-v1.2.1.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.4.0](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.4.0.md)、[OpenBase-Vault/KMS托管评估 v1.0.0](./OpenBase-Vault-KMS托管评估-v1.0.0.md) |
 | 证据文件 | [key-rotation-revocation-drill-2026-12-17.json](../test/evidence/p7-keys/key-rotation-revocation-drill-2026-12-17.json)（35 检查项，35 PASS / 0 FAIL） |
 | 编制 | AI（开发会话） |
 | 演练日期 | 2026-12-17 |
