@@ -1,0 +1,433 @@
+{
+ "steps": [
+  {
+   "step": "login",
+   "detail": "OK",
+   "at": "00:18:27"
+  },
+  {
+   "step": "fs_connect",
+   "detail": "OK",
+   "at": "00:18:27"
+  },
+  {
+   "step": "fs_patch",
+   "detail": "aie2e 映射已注入（测试后还原）",
+   "at": "00:18:36"
+  },
+  {
+   "step": "register_number",
+   "detail": "复用已登记号码",
+   "at": "00:18:36"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-7e1065257c02",
+   "at": "00:18:36"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-710b7e593817",
+   "at": "00:18:36"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-a7026dc3ddc4",
+   "at": "00:18:36"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-20417c4dfa6d",
+   "at": "00:18:36"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-5cd4d6eda0ba",
+   "at": "00:18:36"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-2e59656cceae",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-8acc34a6a69f",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-a37b966abf51",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-fc6e0ad0f407",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-aa53ed86a03d",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-863c136194ba",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-545e1998fc55",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-8753988b6961",
+   "at": "00:18:37"
+  },
+  {
+   "step": "cleanup_stale_route",
+   "detail": "route-739213b21a1b",
+   "at": "00:18:37"
+  },
+  {
+   "step": "create_flow",
+   "detail": "201 {\"id\": \"IVR-b4cd13414b79\", \"app_id\": \"app_call_report\", \"app\": \"电话报告\", \"name\": \"混合语音呼入实测-20261218001836\", \"version\": \"v0.1\", \"published_version\": null, \"status\": \"draft\", \"key_levels\": 0, \"key_count\":",
+   "at": "00:18:37"
+  },
+  {
+   "step": "save_nodes",
+   "detail": "200 {\"id\": \"IVR-b4cd13414b79\", \"version\": \"v0.2\", \"row_version\": 2, \"validation\": \"pending\"}",
+   "at": "00:18:37"
+  },
+  {
+   "step": "validate",
+   "detail": "200 failed=0 items=[{\"item\": \"按键层级 ≤ 3 层\", \"result\": \"passed\", \"detail\": \"当前最大 3 层\"}, {\"item\": \"单层按键 ≤ 9 个\", \"result\": \"passed\", \"detail\": \"当前单层最多 0 个\", \"node_id\": null}, {\"item\": \"默认分支已配置\", \"result\": \"passed\", \"detail\": \"未识别按键将进入默认分支\", \"node_id\": null}, {\"item\": \"按键目标均存在\", \"result\": \"passed\", \"detail\": \"全部按键目标有效\", \"node_id\": null, \"key\": null}, {\"item\": \"转接次数 ≤ 2 次\", \"result\": \"passed\", \"detail\": \"当前配置 0 处转接\"}, {\"item\": \"溢出目标已配置\", \"result\": \"passed\", \"detail\": \"全部路由已配置溢出目标\", \"route_id\": null}]",
+   "at": "00:18:37"
+  },
+  {
+   "step": "hybrid_policy",
+   "detail": "200 {\"flow_id\": \"IVR-b4cd13414b79\", \"saved\": true, \"recompile_required\": true}",
+   "at": "00:18:37"
+  },
+  {
+   "step": "publish",
+   "detail": "200 {\"id\": \"IVR-b4cd13414b79\", \"version\": \"v0.3\", \"status\": \"published\", \"approval_no\": null}",
+   "at": "00:18:37"
+  },
+  {
+   "step": "compile",
+   "detail": "200 {\"artifact_id\": \"ir-236026f6b434\", \"artifact_hash\": \"50a60b75942a322c9be027650ac2df1ae845f22df40f9fa237207b7d8cb71b48\", \"status\": \"compiled\", \"warnings\": [], \"compiled_at\": \"2026-12-17T16:18:37Z\"}",
+   "at": "00:18:37"
+  },
+  {
+   "step": "activate",
+   "detail": "200 {\"flow_id\": \"IVR-b4cd13414b79\", \"active_artifact_id\": \"ir-236026f6b434\", \"previous_artifact_id\": null, \"activated_at\": \"2026-12-17T16:18:37Z\"}",
+   "at": "00:18:37"
+  },
+  {
+   "step": "create_route",
+   "detail": "201 {\"route_policy_id\": \"route-ab39002cd570\", \"inbound_number\": \"aie2e\", \"app_id\": \"app_call_report\", \"flow_id\": \"IVR-b4cd13414b79\", \"scenario_id\": null, \"dialog_mode\": \"scripted\", \"priority\": 5, \"is_defa",
+   "at": "00:18:37"
+  },
+  {
+   "step": "simulate_route",
+   "detail": "200 {\"inbound_number\": \"aie2e\", \"app_id\": \"app_call_report\", \"flow_id\": \"IVR-b4cd13414b79\", \"scenario_id\": null, \"dialog_mode\": \"scripted\", \"route_policy_id\": \"route-ab39002cd570\", \"matched_reason\": \"PRIORITY_MATCH\", \"matched_conditions\": [], \"priority\": 5, \"latency_ms\": 0, \"elapsed_ms\": 0.0, \"matched\": true, \"reason\": \"PRIORITY_MATCH\", \"evaluated_at\": \"2026-12-18T00:18:37.567948\", \"decision\": \"ivr\", ",
+   "at": "00:18:37"
+  },
+  {
+   "step": "ir_ready",
+   "detail": "{\"inbound_number\": \"aie2e\", \"app_id\": \"app_call_report\", \"flow_id\": \"IVR-b4cd13414b79\", \"scenario_id\": null, \"dialog_mode\": \"scripted\", \"route_policy_id\": \"route-ab39002cd570\", \"matched_reason\": \"PRIORITY_MATCH\", \"matched_conditions\": [], \"priority\": 5, \"latency_ms\": 0, \"elapsed_ms\": 0.0, \"matched\":",
+   "at": "00:18:37"
+  },
+  {
+   "step": "tts_synth",
+   "detail": "speech1: 408908 bytes text=您好，我想咨询一下宽带报修的问题，我的联系电话是13812345678",
+   "at": "00:18:37"
+  },
+  {
+   "step": "tts_synth",
+   "detail": "speech2: 350714 bytes text=我的联系电话是13812345678，没有其他问题了，谢谢",
+   "at": "00:18:37"
+  },
+  {
+   "step": "http_get_hit",
+   "detail": "/timeline.wav -> tmp_timeline.wav",
+   "at": "00:18:39"
+  },
+  {
+   "step": "fs_download",
+   "detail": "D:/FreeSWITCH/sounds/rb_timeline.wav exists=true",
+   "at": "00:18:42"
+  },
+  {
+   "step": "originate",
+   "detail": "uuid=rb-e2e-in-1797524322 loopback/075522671504/public/XML &playback(timeline)",
+   "at": "00:18:42"
+  },
+  {
+   "step": "originate_reply",
+   "detail": "+OK rb-e2e-in-1797524322",
+   "at": "00:18:42"
+  },
+  {
+   "step": "call_created",
+   "detail": "call_id=call-357a708fe87d phone=18002550245 route=None",
+   "at": "00:18:43"
+  },
+  {
+   "step": "route_matched",
+   "detail": "route-ab39002cd570",
+   "at": "00:18:44"
+  },
+  {
+   "step": "recording_check",
+   "detail": "fs_uuid=917f4c0f-064f-4b74-892b-d89e3c2065cf recording_exists=false",
+   "at": "00:18:44"
+  },
+  {
+   "step": "ivr_session",
+   "detail": "id=ivrs-83a89c45b83a node=n-ai status=active",
+   "at": "00:18:44"
+  },
+  {
+   "step": "ai_node_entered",
+   "detail": "current_node=n-ai",
+   "at": "00:18:44"
+  },
+  {
+   "step": "ivr_finished",
+   "detail": "node=n-end status=completed",
+   "at": "00:19:04"
+  },
+  {
+   "step": "dialog_turns",
+   "detail": "[]",
+   "at": "00:19:04"
+  },
+  {
+   "step": "hangup",
+   "detail": "uuid_kill",
+   "at": "00:19:04"
+  },
+  {
+   "step": "final_state",
+   "detail": "call state=ended result=completed; ivr status=completed slots={\"ai_slot_topic\": \"宽带\", \"ai_slot_phone_number\": \"13812345678\"}",
+   "at": "00:19:05"
+  },
+  {
+   "step": "call_events",
+   "detail": "[\"CALL_BARGE_IN\", \"CALL_DTMF_RECEIVED\", \"CALL_BARGE_IN\", \"CALL_ASR_RECEIVED\"]",
+   "at": "00:19:05"
+  },
+  {
+   "step": "recording_final",
+   "detail": "false",
+   "at": "00:19:05"
+  },
+  {
+   "step": "ivr_node_events",
+   "detail": "[]",
+   "at": "00:19:05"
+  },
+  {
+   "step": "backend_log_evidence",
+   "detail": "8 lines",
+   "at": "00:19:05"
+  },
+  {
+   "step": "asr_transcripts",
+   "detail": "[{\"text\": \"好，我想咨询一下宽题，我的联系电话是13812345678。\", \"node_id\": \"n-ai\"}]",
+   "at": "00:19:05"
+  },
+  {
+   "step": "fs_restore",
+   "detail": "FS 拨号计划已还原",
+   "at": "00:19:14"
+  }
+ ],
+ "scenario": "ringbot_voice_hybrid_inbound_e2e",
+ "run_at": "2026-12-18T00:19:14",
+ "did": "075522671504",
+ "caller": "18002550245",
+ "prepare": {
+  "flow_name": "混合语音呼入实测-20261218001836",
+  "phone_id": "0e050ab4-d942-4a94-a169-f5fcb8ff3642",
+  "phone_created": false,
+  "flow_id": "IVR-b4cd13414b79",
+  "artifact_id": "ir-236026f6b434",
+  "route_id": "route-ab39002cd570"
+ },
+ "audio": {
+  "speech1": {
+   "text": "您好，我想咨询一下宽带报修的问题，我的联系电话是13812345678",
+   "bytes": 408908
+  },
+  "speech2": {
+   "text": "我的联系电话是13812345678，没有其他问题了，谢谢",
+   "bytes": 350714
+  },
+  "timeline_path": "D:/FreeSWITCH/sounds/rb_timeline.wav"
+ },
+ "run": {
+  "call_id": "call-357a708fe87d",
+  "fs_uuid": "917f4c0f-064f-4b74-892b-d89e3c2065cf",
+  "caller_uuid": "rb-e2e-in-1797524322",
+  "timeline": [
+   "sil5",
+   "speech1",
+   "sil8",
+   "speech2",
+   "sil10"
+  ],
+  "app_chain": "playback(D:/FreeSWITCH/sounds/rb_timeline.wav)",
+  "backend_log_evidence": [
+   "{\"timestamp\": \"2026-12-17T16:18:43.069546Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"SIP 媒体已建立 session=call-357a708fe87d call_id=60d4f765-74d8-1240-9b8d-87d7e985f7d5 codec=PCMU rtp=53295\"}",
+   "{\"timestamp\": \"2026-12-17T16:18:43.267677Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"IVR ASR 监听已启动 session=call-357a708fe87d bargein=True\"}",
+   "{\"timestamp\": \"2026-12-17T16:18:51.513811Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"IVR 播报被语音打断 session=call-357a708fe87d generation=2\"}",
+   "{\"timestamp\": \"2026-12-17T16:18:53.506335Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"AI 调用审计 tenant_id= application_id= capability=llm operation=chat latency_ms=1761 request_id= status=SUCCESS degraded=False model=deepseek-v4-flash error_code=-\"}",
+   "{\"timestamp\": \"2026-12-17T16:18:54.614957Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"IVR 播报被语音打断 session=call-357a708fe87d generation=3\"}",
+   "{\"timestamp\": \"2026-12-17T16:19:00.925210Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"IVR 语音续跑完成 call=call-357a708fe87d ivr_status=None\"}",
+   "{\"timestamp\": \"2026-12-17T16:19:00.928710Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"呼入语音转写到达 session=ivrs-83a89c45b83a call=call-357a708fe87d chars=30 node=n-ai\"}",
+   "{\"timestamp\": \"2026-12-17T16:19:02.890508Z\", \"level\": \"INFO\", \"service\": \"ringbot-backend\", \"trace_id\": \"-\", \"session_id\": \"-\", \"turn_id\": \"-\", \"error_code\": \"-\", \"message\": \"AI 调用审计 tenant_id= application_id= capability=llm operation=chat latency_ms=1909 request_id= status=SUCCESS degraded=False model=deepseek-v4-flash error_code=-\"}"
+  ],
+  "call_session": {
+   "id": "call-357a708fe87d",
+   "call_record_id": null,
+   "call_control_gateway": "freeswitch",
+   "pstn_trunk_provider": "direct_pstn",
+   "direction": "inbound",
+   "state": "ended",
+   "result": "completed",
+   "hangup_cause": "NORMAL_CLEARING",
+   "phone": "18002550245",
+   "person_id": "f1159a63-4829-4587-886d-1b9381c9a680",
+   "person_name": "来电用户0245",
+   "scenario_id": null,
+   "intent_id": null,
+   "dialog_mode": "scripted",
+   "strategy_type": "ai_free",
+   "dialog_state": "idle",
+   "intent_status": null,
+   "flow_step": null,
+   "flow_inputs_json": "{}",
+   "turn_count": 0,
+   "ai_session_id": null,
+   "task_id": null,
+   "cti_task_id": null,
+   "fs_call_id": "917f4c0f-064f-4b74-892b-d89e3c2065cf",
+   "cti_call_id": null,
+   "pstn_call_id": null,
+   "correctional_id": null,
+   "attempt_no": 1,
+   "queued_at": null,
+   "dialing_at": null,
+   "ringing_at": "2026-12-17 16:18:43.003619",
+   "answered_at": "2026-12-17 16:18:43.100863",
+   "ended_at": "2026-12-17 16:19:04.259785",
+   "duration_sec": 0,
+   "recording_url": null,
+   "last_event_at": "2026-12-17 16:19:04.259785",
+   "rev": 3,
+   "gateway_meta_json": "{}",
+   "tenant_id": "default",
+   "org_id": "default",
+   "created_at": "2026-12-17 16:18:42",
+   "updated_at": "2026-12-17 16:19:04",
+   "created_by": null,
+   "deleted_at": null,
+   "route_policy_id": "route-ab39002cd570",
+   "ivr_flow_version_id": "ir-236026f6b434",
+   "scenario_version": null
+  },
+  "ivr_session": {
+   "id": "ivrs-83a89c45b83a",
+   "call_id": "call-357a708fe87d",
+   "flow_id": "IVR-b4cd13414b79",
+   "flow_ir_id": "ir-236026f6b434",
+   "flow_version": "v0.3",
+   "entry_node": "n-welcome",
+   "current_node_id": "n-end",
+   "status": "completed",
+   "end_reason": "END",
+   "context_json": "{\"ai_slot_topic\": \"宽带\", \"ai_slot_phone_number\": \"13812345678\"}",
+   "route_snapshot_json": "{\"inbound_number\": \"aie2e\", \"app_id\": \"app_call_report\", \"flow_id\": \"IVR-b4cd13414b79\", \"scenario_id\": null, \"dialog_mode\": \"scripted\", \"route_policy_id\": \"route-ab39002cd570\", \"matched_reason\": \"PRIORITY_MATCH\", \"matched_conditions\": [], \"priority\": 5, \"latency_ms\": 0, \"elapsed_ms\": 0.0, \"matched\": true, \"reason\": \"PRIORITY_MATCH\", \"evaluated_at\": \"2026-12-17T16:18:43.123442\", \"decision\": \"ivr\", \"flow_ir_id\": \"ir-236026f6b434\"}",
+   "turn_count": 2,
+   "started_at": "2026-12-17 16:18:43.143028",
+   "ended_at": "2026-12-17 16:19:02.893054",
+   "last_event_at": "2026-12-17 16:19:02.937860",
+   "rev": 23,
+   "tenant_id": "default",
+   "org_id": "default",
+   "created_at": "2026-12-17 16:18:43",
+   "updated_at": "2026-12-17 16:19:02",
+   "created_by": null,
+   "deleted_at": null,
+   "dialog_mode": "scripted",
+   "script_template_version": null,
+   "current_mode": "scripted",
+   "input_state": "closed",
+   "ai_state_json": "{}"
+  },
+  "dialog_turns": [],
+  "call_event_types": [
+   "CALL_BARGE_IN",
+   "CALL_DTMF_RECEIVED",
+   "CALL_BARGE_IN",
+   "CALL_ASR_RECEIVED"
+  ],
+  "call_events": [
+   {
+    "event_type": "CALL_BARGE_IN",
+    "category": "dialog",
+    "source": "voice_runtime",
+    "occurred_at": "2026-12-17 16:18:51.472423",
+    "payload_json": "{\"reason\": \"user_speech_during_tts\"}"
+   },
+   {
+    "event_type": "CALL_DTMF_RECEIVED",
+    "category": "telephony",
+    "source": "esl",
+    "occurred_at": "2026-12-17 16:18:51.727200",
+    "payload_json": "{\"digit\": \"*\", \"node_id\": \"n-ai\"}"
+   },
+   {
+    "event_type": "CALL_BARGE_IN",
+    "category": "dialog",
+    "source": "voice_runtime",
+    "occurred_at": "2026-12-17 16:18:54.585666",
+    "payload_json": "{\"reason\": \"user_speech_during_tts\"}"
+   },
+   {
+    "event_type": "CALL_ASR_RECEIVED",
+    "category": "telephony",
+    "source": "voice_runtime",
+    "occurred_at": "2026-12-17 16:19:00.933255",
+    "payload_json": "{\"text\": \"好，我想咨询一下宽题，我的联系电话是13812345678。\", \"node_id\": \"n-ai\"}"
+   }
+  ],
+  "ivr_node_events": [],
+  "recording_exists": "false"
+ },
+ "assertions": {
+  "checks": {
+   "inbound_session_created": true,
+   "route_hybrid_matched": true,
+   "asr_speech_received": true,
+   "asr_delivered_to_ai_node": true,
+   "llm_slot_extraction": true,
+   "llm_proxy_call_success": true,
+   "hybrid_voice_continuation": true,
+   "barge_in_real_vad": true,
+   "ivr_flow_completed": true,
+   "media_pcmu_established": true
+  },
+  "all_passed": true,
+  "ivr_context_slots": "{\"ai_slot_topic\": \"宽带\", \"ai_slot_phone_number\": \"13812345678\"}",
+  "node_event_types": [],
+  "notes": {
+   "memory_writeback": "IVR hybrid 节点会话不触发语音记忆写回（产品现状）；记忆写回经 ai_free 语音会话验证（日志「语音记忆写入完成」，R10 委托通道）",
+   "recording": "FS record_session 未落盘为既有现状（12-13 拨测亦无），音频证据以 BARGE_IN/ASR 事件 + 日志替代"
+  }
+ }
+}
