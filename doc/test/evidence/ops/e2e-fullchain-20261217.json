@@ -29,7 +29,8 @@
       {"link": "LLM+RAG 联合编排（llm-proxy chat mode=explicit pipeline=[rag,llm]）", "result": "PASS（修复 R7/R8 后：executed=[rag,llm] degraded=[] rag 段注入 47 tokens，回答正确融合知识并归因来源）"},
       {"link": "OpenBase 审计落库（api.request + proxy.outbound 双记录）", "result": "PASS（audit_logs 含 prev_hash/entry_hash 防篡改链字段，时间戳与实测请求吻合）"},
       {"link": "计量聚合（proxy/openllm/api/v1/billing/v2/cost-analysis）", "result": "200（total_prompt_tokens=90333 / completion=9463，按租户/日聚合真实计量）"},
-      {"link": "OpenLLM→DPS 画像段（auto 模式隐式画像：calculate/GET/PATCH portrait）", "result": "PASS（修复 R9 后三接口全 200，profile 段注入 133 tokens，回答正确引用画像偏好标签；startup 自检码值映射告警消除）"}
+      {"link": "OpenLLM→DPS 画像段（auto 模式隐式画像：calculate/GET/PATCH portrait）", "result": "PASS（修复 R9 后三接口全 200，profile 段注入 133 tokens，回答正确引用画像偏好标签；startup 自检码值映射告警消除）"},
+      {"link": "服务 Key（ob_k_）通道全场景（签发/直调/防绕过/越权/吊销）", "result": "PASS（A 全租户 Key 直调 /proxy/openrag → 200；B 租户限定 Key 直调带 X-Tenant-ID → 403 tenant_required（get_current_tenant 仅受信来源采信头，防绕过门禁按设计工作），经受信来源 X-Proxy-Source → 200；C scope 越权调 openllm → 403；D 按稳定 id 吊销 DELETE /auth/api-keys/by-id/{id} → 200 后原 Key → 401，即时失效）"}
     ],
     "behavioral_notes": [
       "memory-proxy remember 的 user_id 与身份 claims 不一致 → PERM_CLAIM_MISMATCH（委托防串写门禁按设计工作）",
