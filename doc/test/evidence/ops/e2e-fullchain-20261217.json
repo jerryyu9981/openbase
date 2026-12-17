@@ -24,11 +24,17 @@
       {"link": "graph-worker 记忆 → Neo4j 图投影", "result": "PASS（新记忆数秒内落图，owner/user_id/tenant_code/memory_type/is_valid 属性齐全，总 3503 节点）"},
       {"link": "RingBot /api/v3/memory/health 监控面", "result": "200（hit_rate 0.4783 / success_rate 1.0 / circuit closed / written 4）"},
       {"link": "DPS 画像同步计算（dps-proxy /portraits/calculate?async=false）", "result": "200（basic/behavior 维度分数+标签+置信度完整返回）"},
-      {"link": "OIDC 授权码登录流（前端按钮 → 8090 IdP → callback）", "result": "PASS（修复 R6 后：callback 200 签发 RS256 令牌 sub=5 username=oidc-admin）"}
+      {"link": "OIDC 授权码登录流（前端按钮 → 8090 IdP → callback）", "result": "PASS（修复 R6 后：callback 200 签发 RS256 令牌 sub=5 username=oidc-admin）"},
+      {"link": "OpenRAG 全闭环（建库→上传→EMBEDDING→COMPLETED→检索 sources 命中→清理）", "result": "PASS（单文档索引约 20s，检索 answer+sources 完整）"},
+      {"link": "LLM+RAG 联合编排（llm-proxy chat mode=explicit pipeline=[rag,llm]）", "result": "PASS（修复 R7/R8 后：executed=[rag,llm] degraded=[] rag 段注入 47 tokens，回答正确融合知识并归因来源）"},
+      {"link": "OpenBase 审计落库（api.request + proxy.outbound 双记录）", "result": "PASS（audit_logs 含 prev_hash/entry_hash 防篡改链字段，时间戳与实测请求吻合）"},
+      {"link": "计量聚合（proxy/openllm/api/v1/billing/v2/cost-analysis）", "result": "200（total_prompt_tokens=90333 / completion=9463，按租户/日聚合真实计量）"}
     ],
     "behavioral_notes": [
       "memory-proxy remember 的 user_id 与身份 claims 不一致 → PERM_CLAIM_MISMATCH（委托防串写门禁按设计工作）",
-      "RingBot LLM 预热窗口 10s（VOICE_LLM_WARMUP_TIMEOUT_SECONDS）小于 deepseek-v4-flash 首响 → 预热记失败属性能项，链路本身 200（OpenLLM 侧完成生成返回 200）"
+      "RingBot LLM 预热窗口 10s（VOICE_LLM_WARMUP_TIMEOUT_SECONDS）小于 deepseek-v4-flash 首响 → 预热记失败属性能项，链路本身 200（OpenLLM 侧完成生成返回 200）",
+      "OpenLLM→DPS 画像段 403「组织不存在」：DPS_ORG_CODE_MAP/DPS_TENANT_CODE_MAP 未配置（启动自检已知漂移），画像段组件级降级不阻断主流程，属跨仓码值桥接待办",
+      "通用代理 openllm 腿转发需带上游完整路径前缀（/api/v1/...），SLOW_PATH_HINTS 中 billing/v2 由此路径抵达"
     ]
   },
   "regressions_found_and_fixed": [
@@ -74,6 +80,20 @@
       "root_cause": "本地 IdP（scripts/oidc-idp/idp_server.py）token 端点签发 ID Token 时 nonce 硬编码为 None，且 authorize 端点不接收/不保存 nonce",
       "fix": "authorize 签名补 nonce 参数并随 code 记录存入 _auth_codes，登录页回跳参数透传 nonce，token 端点以 rec.nonce 回填 ID Token",
       "verification": "HTTP 全流程模拟：authorize → IdP 登录 → 授权 302 → OpenBase callback 200，签发 RS256 access_token（kid=ob-ctx-2026b，sub=5，username=oidc-admin）"
+    },
+    {
+      "id": "R7",
+      "symptom": "OpenLLM 编排 rag 组件降级：OpenRAG 检索「知识库不存在」404（同一集合 OpenBase rag-proxy 检索 200）",
+      "root_cause": "双重缺口：① OpenRAG M2 受信来源白名单缺 OpenLLM 编排来源（openbase-orchestrator）→ 身份头不采信落 default 域；② OpenLLM JWT（ctx）通道构建 GatewayIdentity 不读取令牌 tenant_code claim → external_tenant_id 恒 None → 出站缺 X-Tenant-ID",
+      "fix": "① OpenRAG .env 白名单补 openbase-orchestrator（配置）；② OpenLLM openllm_gateway.py JWT 通道以 payload['tenant_code'] 填 external_tenant_id（代码 + 单测 2 例 TDD，OpenLLM feature/s4-identity-channel-b 3a694d0 已推三远程）",
+      "verification": "租户域直调实验：带 X-Tenant-ID=tenant-1 → 200 / 缺 → 404；修复后 OpenLLM 编排 retrieve 200、rag 组件不再降级"
+    },
+    {
+      "id": "R8",
+      "symptom": "rag 组件执行成功但 rag 段注入 0 tokens，LLM 报「知识库无相关信息」",
+      "root_cause": "分数口径错配：OpenRAG 检索分为 RRF 倒数排序融合分（1/(k+rank)，k=60，双通道第一≈2/61≈0.033），OpenLLM RAG_SCORE_THRESHOLD=0.15 按 0-1 相似度口径设计 → 阈值永不满足 → 检索条目被本地过滤",
+      "fix": "OpenLLM backend/.env RAG_SCORE_THRESHOLD=0.0（关闭本地分数过滤，相关性由 top_k 排序与 rerank 承接；.env 不入库）",
+      "verification": "修复后 LLM+RAG 联合编排：executed=[rag,llm] degraded=[] rag 段注入 47 tokens，回答正确融合知识（北斗灯塔 L-2026-1217 位于青鸟驿站）并归因来源"
     }
   ],
   "backend_endpoint_matrix": {
