@@ -1,0 +1,57 @@
+﻿{
+    "schema_version":  1,
+    "action":  "startup-warmup",
+    "generated_at":  "2026-12-14T21:21:35+08:00",
+    "login_ok":  true,
+    "items":  [
+                  {
+                      "name":  "平台用户数",
+                      "url":  "http://127.0.0.1:8000/api/v1/users",
+                      "status":  200,
+                      "elapsed_ms":  708,
+                      "ok":  true,
+                      "error":  ""
+                  },
+                  {
+                      "name":  "Dashboard KPI",
+                      "url":  "http://127.0.0.1:8000/api/v1/proxy/openllm/api/v1/monitoring/dashboard?time_range=24h",
+                      "status":  502,
+                      "elapsed_ms":  5203,
+                      "ok":  false,
+                      "error":  "远程服务器返回错误: (502) 错误的网关。"
+                  },
+                  {
+                      "name":  "画像模板列表",
+                      "url":  "http://127.0.0.1:8000/api/v1/dps-proxy/templates",
+                      "status":  200,
+                      "elapsed_ms":  1469,
+                      "ok":  true,
+                      "error":  ""
+                  },
+                  {
+                      "name":  "画像列表",
+                      "url":  "http://127.0.0.1:8000/api/v1/dps-proxy/portraits",
+                      "status":  200,
+                      "elapsed_ms":  822,
+                      "ok":  true,
+                      "error":  ""
+                  },
+                  {
+                      "name":  "知识库集合",
+                      "url":  "http://127.0.0.1:8000/api/v1/rag-proxy/collections",
+                      "status":  502,
+                      "elapsed_ms":  2585,
+                      "ok":  false,
+                      "error":  "远程服务器返回错误: (502) 错误的网关。"
+                  },
+                  {
+                      "name":  "记忆列表",
+                      "url":  "http://127.0.0.1:8000/api/v1/memory-proxy/memories",
+                      "status":  200,
+                      "elapsed_ms":  570,
+                      "ok":  true,
+                      "error":  ""
+                  }
+              ],
+    "total_elapsed_ms":  12316
+}

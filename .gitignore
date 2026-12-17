@@ -56,6 +56,10 @@ storage/
 # ---- 本地运行时（Keycloak 发行版等本地基础设施，绝不提交）----
 .runtime/
 
+# ---- Trae IDE 工具产物（HTML 分享包 / 会话文档缓存，非项目资产）----
+.trae-html-share-packages/
+.trae/documents/
+
 # ---- 本地 OIDC IdP 私钥（运行时生成，绝不提交）----
 scripts/oidc-idp/keys/
 

@@ -1,0 +1,57 @@
+﻿{
+    "schema_version":  1,
+    "action":  "startup-warmup",
+    "generated_at":  "2026-11-20T01:17:56+08:00",
+    "login_ok":  true,
+    "items":  [
+                  {
+                      "name":  "平台用户数",
+                      "url":  "http://127.0.0.1:8000/api/v1/users",
+                      "status":  200,
+                      "elapsed_ms":  1842,
+                      "ok":  true,
+                      "error":  ""
+                  },
+                  {
+                      "name":  "Dashboard KPI",
+                      "url":  "http://127.0.0.1:8000/api/v1/proxy/openllm/api/v1/monitoring/dashboard?time_range=24h",
+                      "status":  502,
+                      "elapsed_ms":  7884,
+                      "ok":  false,
+                      "error":  "远程服务器返回错误: (502) 错误的网关。"
+                  },
+                  {
+                      "name":  "画像模板列表",
+                      "url":  "http://127.0.0.1:8000/api/v1/dps-proxy/templates",
+                      "status":  200,
+                      "elapsed_ms":  4866,
+                      "ok":  true,
+                      "error":  ""
+                  },
+                  {
+                      "name":  "画像列表",
+                      "url":  "http://127.0.0.1:8000/api/v1/dps-proxy/portraits",
+                      "status":  200,
+                      "elapsed_ms":  2266,
+                      "ok":  true,
+                      "error":  ""
+                  },
+                  {
+                      "name":  "知识库集合",
+                      "url":  "http://127.0.0.1:8000/api/v1/rag-proxy/collections",
+                      "status":  502,
+                      "elapsed_ms":  3828,
+                      "ok":  false,
+                      "error":  "远程服务器返回错误: (502) 错误的网关。"
+                  },
+                  {
+                      "name":  "记忆列表",
+                      "url":  "http://127.0.0.1:8000/api/v1/memory-proxy/memories",
+                      "status":  502,
+                      "elapsed_ms":  3532,
+                      "ok":  false,
+                      "error":  "远程服务器返回错误: (502) 错误的网关。"
+                  }
+              ],
+    "total_elapsed_ms":  27680
+}

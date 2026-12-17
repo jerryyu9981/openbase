@@ -1,0 +1,72 @@
+﻿{
+    "schema_version":  1,
+    "tool":  "service-orchestrator.ps1",
+    "action":  "monitor-recheck",
+    "generated_at":  "2026-12-12T21:23:26+08:00",
+    "current_mode":  "primary",
+    "desired_mode":  "unavailable",
+    "notice":  "主用共享库失联（192.168.0.151:5432），当前连接池仍指向主用；建议重启编排进入备用通道（standby healthy=False）",
+    "primary":  {
+                    "Method":  "data-plane",
+                    "LatencyMs":  16578,
+                    "Healthy":  false,
+                    "Host":  "192.168.0.151",
+                    "Port":  5432,
+                    "Detail":  "psql 超时"
+                },
+    "standby":  {
+                    "Method":  "data-plane",
+                    "LatencyMs":  15412,
+                    "Healthy":  false,
+                    "Host":  "127.0.0.1",
+                    "Port":  5432,
+                    "Detail":  "psql 超时"
+                },
+    "dependencies":  {
+                         "redis":  {
+                                       "Layer":  "data-plane",
+                                       "PrimaryHealthy":  true,
+                                       "LatencyMs":  35,
+                                       "StandbyHealthy":  false,
+                                       "Switched":  false,
+                                       "Host":  "192.168.0.151",
+                                       "Detail":  "PING+DBSIZE ok",
+                                       "Port":  6380,
+                                       "Healthy":  true
+                                   },
+                         "qdrant":  {
+                                        "Layer":  "data-plane",
+                                        "PrimaryHealthy":  true,
+                                        "LatencyMs":  141,
+                                        "StandbyHealthy":  false,
+                                        "Switched":  false,
+                                        "Host":  "192.168.0.151",
+                                        "Detail":  "GET /collections ok",
+                                        "Port":  6333,
+                                        "Healthy":  true
+                                    },
+                         "neo4j":  {
+                                       "Layer":  "data-plane",
+                                       "PrimaryHealthy":  true,
+                                       "LatencyMs":  22,
+                                       "StandbyHealthy":  true,
+                                       "Switched":  false,
+                                       "Host":  "192.168.0.151",
+                                       "Detail":  "RETURN 1 ok",
+                                       "Port":  7687,
+                                       "Healthy":  true
+                                   },
+                         "minio":  {
+                                       "Layer":  "data-plane",
+                                       "PrimaryHealthy":  true,
+                                       "LatencyMs":  4,
+                                       "StandbyHealthy":  false,
+                                       "Switched":  false,
+                                       "Host":  "192.168.0.151",
+                                       "Detail":  "health/ready ok",
+                                       "Port":  9000,
+                                       "Healthy":  true
+                                   }
+                     },
+    "note":  "周期复检只提示、不自动回切运行中服务（避免连接池漂移）；回切需重启编排"
+}
