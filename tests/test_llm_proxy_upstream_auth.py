@@ -78,6 +78,8 @@ def _configure(**overrides) -> object:
         "jwt_rsa_private_key_path": str(PRIVATE_PATH),
         "jwt_signing_kid": KID,
         "llm_api_key": GLOBAL_KEY,
+        # 显式固定默认档：避免本地 .env（OPENBASE_LLM_UPSTREAM_AUTH=jwt）泄漏进测试
+        "llm_upstream_auth": "api_key",
     }
     values.update(overrides)
     settings = _settings_module().Settings(**values)

@@ -31,6 +31,7 @@ from openbase.modules.auth.context_tokens import (
 )
 from openbase.modules.protocol_headers import (
     HEADER_TENANT_ID,
+    HEADER_USER_ID,
     TARGET_SYSTEM_DPS,
     TARGET_SYSTEM_GENERIC,
     TARGET_SYSTEM_LLM,
@@ -171,7 +172,8 @@ def _inject_upstream_credentials(
 ) -> dict[str, str]:
     """按被代理系统注入上游凭据（v1.9.0；v1.2.0 DEF-04 补齐 RAG/Memory）.
 
-    - openllm：`Authorization: Bearer <OpenLLM API Key>`（与 llm_proxy 同一选 Key 规则）；
+    - openllm：`Authorization: Bearer <凭据>`（llm_upstream_auth=jwt 且出站身份头
+      齐备 → ctx-jwt-v1（aud=openllm）；否则静态 API Key，与 llm_proxy 同规则）；
     - openrag：`X-API-Key: <rag_api_key>`（OpenRAG APIKeyMiddleware 强制鉴权）；
     - openmemory：`X-API-Key: <memory_api_key>` + 透传调用方原 JWT（双层认证；
       服务 Key 通道无原 JWT，不构造 Authorization）；
@@ -188,9 +190,33 @@ def _inject_upstream_credentials(
     """
     settings = get_settings()
     if system == "openllm":
+        # GOV-MT P2 收口对齐：通用代理 openllm 腿与 llm_proxy 同口径按
+        # llm_upstream_auth 模式出站——jwt 档且出站身份头齐备时签发
+        # ctx-jwt-v1（aud=openllm，claims 与身份头同源），不再注入静态
+        # sk- Key（OpenLLM P2-03 已吊销全部静态 Key，原实现 401 回归）；
+        # 身份头缺失（匿名/服务 Key 无主体映射）回落静态 Key 并 WARN 留痕
+        # （通用 /proxy 为多通道漏斗，服务 Key 监控路径不因 fail-closed 中断）；
+        # api_key/shadow 档维持现状（shadow 影子观测由 llm_proxy 专属路径实现）。
         # 延迟导入：llm_proxy 依赖 openbase.modules.proxy 包，模块级导入会形成循环
-        from openbase.modules.llm_proxy import _select_llm_api_key
+        from openbase.modules.llm_proxy import (
+            _issue_upstream_context_token,
+            _select_llm_api_key,
+            _upstream_auth_mode,
+        )
 
+        subject = str(headers.get(HEADER_USER_ID) or "").strip()
+        tenant_code = str(headers.get(HEADER_TENANT_ID) or "").strip()
+        auth_mode = _upstream_auth_mode()
+        if auth_mode == "jwt" and subject and tenant_code:
+            headers["Authorization"] = (
+                f"Bearer {_issue_upstream_context_token(None, headers)}"
+            )
+            return headers
+        if auth_mode == "jwt":
+            logger.warning(
+                "openllm jwt mode without subject identity; fallback to api key",
+                extra={"tenant_code": tenant_code or None},
+            )
         api_key = _select_llm_api_key(headers.get(HEADER_TENANT_ID), settings.llm_api_key)
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"

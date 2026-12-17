@@ -103,10 +103,15 @@ async def test_proxy_passes_mapped_target_system(monkeypatch: pytest.MonkeyPatch
 
 
 class _StubSettings:
-    """settings 桩：llm/rag/memory 凭据与租户 Key 映射."""
+    """settings 桩：llm/rag/memory 凭据与租户 Key 映射.
+
+    llm_upstream_auth 显式固定 api_key 档：``_inject_upstream_credentials``
+    openllm 腿已按该配置三档切换（jwt 档需 RS256 材料与主体身份头，本桩不提供）。
+    """
 
     llm_api_key = "ob_llm_test_key"
     llm_api_keys_by_tenant = ""
+    llm_upstream_auth = "api_key"
     rag_api_key = "ob_rag_test_key"
     memory_api_key = "ob_memory_test_key"
 

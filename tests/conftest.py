@@ -26,6 +26,16 @@ os.environ.setdefault("OPENBASE_LOG_SETUP", "0")
 # （拖慢全量且受共享 PG 抖动影响）。需要验证落库/降级的用例显式置 1 并注入假会话工厂。
 os.environ.setdefault("OPENBASE_AUDIT_DB_PERSIST", "0")
 
+# E2E 联调环境隔离（2026-12-17）：本地 .env（OPENBASE_LLM_UPSTREAM_AUTH=jwt +
+# RS256 签发材料）会经 pydantic-settings env_file 泄漏进测试进程，与用例的
+# HS256/api_key 历史基线冲突（llm_proxy jwt 档 fail-closed、"alg not allowed"、
+# JWKS 非空等 60+ 存量失败）。pydantic-settings 优先级 env var > env_file，
+# 此处 setdefault 恢复测试基线；需要 RS256/jwt 档的用例自行注入显式配置。
+os.environ.setdefault("OPENBASE_LLM_UPSTREAM_AUTH", "api_key")
+os.environ.setdefault("OPENBASE_JWT_RSA_PRIVATE_KEY_PATH", "")
+os.environ.setdefault("OPENBASE_JWT_SIGNING_KID", "")
+os.environ.setdefault("OPENBASE_JWT_REQUIRE_RS256", "false")
+
 
 def reset_db_singletons() -> None:
     """重置 core.db.session 全局 engine/session 单例（T2 隔离修复 2026-09-06）.

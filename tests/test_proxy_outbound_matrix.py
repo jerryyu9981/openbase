@@ -5,8 +5,11 @@
 """
 from __future__ import annotations
 
+import sys
 import types
 from dataclasses import dataclass
+
+import pytest
 
 from openbase.modules import dps_proxy as dps_proxy_module
 from openbase.modules import llm_proxy as llm_proxy_module
@@ -43,6 +46,24 @@ class StubRequest:
 
 def _req() -> StubRequest:
     return StubRequest(headers={})
+
+
+@pytest.fixture(autouse=True)
+def _pin_llm_upstream_auth_api_key():
+    """显式固定 llm_upstream_auth=api_key：避免本地 .env（jwt 档）泄漏影响出站断言.
+
+    llm-proxy 出站鉴权已按 settings.llm_upstream_auth 三档切换；本文件断言基于
+    静态 Key 注入基线，须与本地环境变量解耦。用例结束重置单例避免跨文件污染。
+    """
+    settings_module = sys.modules["openbase.settings"]
+    settings_module._settings = settings_module.Settings(
+        env="development",
+        jwt_secret="x9kQ2vR8pLmN4cJ6tWzY3uEaFhG1sBd0iK5nM7qPrS",
+        llm_api_key="sk-openllm-outbound-matrix",
+        llm_upstream_auth="api_key",
+    )
+    yield
+    settings_module._settings = None
 
 
 def _user_ctx(*, role: str = "org_admin", tenant_code: str = "acme") -> dict:

@@ -1,0 +1,77 @@
+{
+  "evidence_id": "e2e-ops-20261217-ringbot-openbase-fullchain",
+  "date": "2026-12-17",
+  "operator": "AI DevFlow E2E 真实验证",
+  "scope": "RingBot → OpenBase → 四基础设施服务（OpenLLM/OpenRAG/OpenMemory/DPS）全栈端到端数据链路实测，覆盖本批次改动（P7-02 ④ 评估收口 + 文档地图索引收口 + 本次 401 回归修复）",
+  "environment": {
+    "openbase": "127.0.0.1:8000",
+    "frontend": "localhost:5166",
+    "openllm": "127.0.0.1:8001",
+    "openrag": "127.0.0.1:8010",
+    "openmemory": "127.0.0.1:8020",
+    "dps": "127.0.0.1:8030",
+    "oidc_idp": "127.0.0.1:8090",
+    "ringbot_backend": "127.0.0.1:8088（规范端口，v3.8.0 部署口径）",
+    "ringbot_frontend": "localhost:3001",
+    "shared_infra": "PG/Redis/Qdrant/Neo4j/MinIO @ 192.168.0.151（checkall 全通）",
+    "jwt": "RS256 kid=ob-ctx-2026b, iss=openbase, aud=openbase-api"
+  },
+  "regressions_found_and_fixed": [
+    {
+      "id": "R1",
+      "symptom": "通用代理 openllm 腿 401（前端 LLM 页面/监控链路）",
+      "root_cause": "OpenBase 通用代理 _inject_upstream_credentials 的 openllm 腿无条件注入静态 sk- API Key；OpenLLM P2-03 收口吊销全部静态 Key 后必然 401",
+      "fix": "openbase/modules/proxy/__init__.py openllm 分支按 llm_upstream_auth 模式出站：jwt 档+身份头齐备 → 签发 ctx-jwt-v1（aud=openllm，与 llm_proxy 同口径）；身份头缺失回落静态 Key 并 WARN；api_key/shadow 档维持现状",
+      "tests": "tests/test_proxy_openllm_jwt_mode.py（新增 4 用例，TDD 先行）",
+      "verification": "GET /api/v1/proxy/openllm/api/v1/monitoring/dashboard → 200；/api/v1/proxy/openllm/api/v1/open-models → 200"
+    },
+    {
+      "id": "R2",
+      "symptom": "memory-proxy 401（OpenMemory 双层认证第二层拒绝 RS256 令牌）",
+      "root_cause": "OpenMemory 网关未配置 JWKS（HS256 双层第二层无法验 OpenBase RS256 令牌）且 venv 缺 cryptography（PyJWT RS256 必需，缺失时 500）",
+      "fix": "OpenMemory .env 增加 OPENMEMORY_GATEWAY__JWKS_URL=http://127.0.0.1:8000/.well-known/jwks.json；venvs/openmemory 安装 cryptography 51.0.1 并固化至 pyproject.toml",
+      "verification": "GET /api/v1/memory-proxy/memories（OpenBase admin JWT）→ 200"
+    },
+    {
+      "id": "R3",
+      "symptom": "RingBot → OpenBase llm-proxy/chat 401（code 1001，OpenLLM 侧拒绝）",
+      "root_cause": "RingBot 以 OpenBase 用户 ringbot-memory(sub=136) 登录；OpenLLM OPENBASE_SUBJECT_MAP 仅含 \"1\"（admin）→ verify_for_local 主体未映射 fail-closed",
+      "fix": "OpenLLM backend/.env OPENBASE_SUBJECT_MAP 补 \"136\"/\"135\" → 本地 openllm 管理员用户（Dev 拓扑）",
+      "verification": "RingBot 重启后 LLM 预热链路 POST /api/v1/llm-proxy/chat → 200 ×2，日志「LLM 预热完成 fallback=qwen2.5:0.5b」"
+    },
+    {
+      "id": "R4",
+      "symptom": "RingBot 前端白屏死循环（登录页渲染后数秒 DOM 清空）",
+      "root_cause": "frontend/src/api/index.ts 401 拦截器无条件 window.location.href='/login' 整页跳转；应用引导期模块级请求（/api/v3/apps|capabilities|bindings）在未登录时必 401 → 「/login 重载 → 引导 401 → 再跳转」死循环",
+      "fix": "401 拦截器在 /login、/register 路径不再整页跳转（引导 401 静默拒绝）",
+      "verification": "Playwright 实测：登录页稳定渲染（6s 后 DOM 不消失）→ 注册 e2e_admin_1217 → 登录成功 → /dashboard 渲染（KPI/通话趋势/最近通话）→ 登录后 /api/v3/apps|capabilities|bindings 全 200"
+    },
+    {
+      "id": "R5",
+      "symptom": "RingBot 后端 3000 端口非常规启动 + vite 代理 /api → 8088 失配",
+      "root_cause": "上一会话按 3000 拉起后端，与仓规范（v3.8.0 部署记录 backend 8088 / frontend 3001）不符",
+      "fix": "RingBot 后端重启至规范端口 8088",
+      "verification": "/health 200；前端 /api 经 vite 代理可达（401 快速响应证明链路通）"
+    }
+  ],
+  "backend_endpoint_matrix": {
+    "auth_login": 200,
+    "proxy_openllm_monitoring_dashboard": 200,
+    "proxy_openllm_open_models": 200,
+    "proxy_openrag_collections": 200,
+    "memory_proxy_memories": 200,
+    "dps_proxy_portraits": 200,
+    "dps_proxy_templates": 200,
+    "llm_proxy_chat_via_ringbot": 200
+  },
+  "frontend_walkthrough": {
+    "openbase_5166": "6/6 PASS：登录→Dashboard KPI（用户 121/调用量 22）→知识库列表→记忆列表（33 条）→画像页空态正常→模型管理（5 模型在线，验证 openllm 代理链）",
+    "ringbot_3001": "PASS（修复 R4 后）：登录页稳定 → 注册/登录 → Dashboard 数据渲染 → v3 能力目录三接口 200；登录前引导期 401 为预期行为"
+  },
+  "test_suite": {
+    "ruff": "All checks passed",
+    "pytest_full": "exit 0 全绿（2026-12-17 复跑；首轮 60+ 失败均为本地 .env（OPENBASE_LLM_UPSTREAM_AUTH=jwt + RS256 材料）经 pydantic-settings env_file 泄漏进测试进程所致，非本批次代码回归；tests/conftest.py 以 env var > env_file 优先级 setdefault 恢复 HS256/api_key 测试基线后全绿；涉及 16 测试文件 256 用例先行复跑验证）"
+  },
+  "graph_worker_alert": "「进程提前退出」复核为误报：err.log 仅 INFO 级启动日志（Neo4j 索引已存在通知 + metrics 端点监听成功），当前 PID 心跳 PASS",
+  "pending": [],
+}
