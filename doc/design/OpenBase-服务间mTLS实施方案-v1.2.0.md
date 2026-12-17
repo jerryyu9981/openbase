@@ -5,19 +5,20 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-DES-INTER-MTLS-001 |
-| 文档版本 | v1.1.0 |
+| 文档版本 | v1.2.0 |
 | 状态 | [Review] 待架构、安全负责人评审 |
 | 适用阶段 | Step 3 开发（P7-01 交付物：证书与策略） |
 | 编制 | AI（开发会话） |
 | 评审 | 架构负责人、安全负责人（待签） |
 | 创建日期 | 2026-12-16 |
 | 最后更新 | 2026-12-17 |
-| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.7](./OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook](../operation/OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.1.0](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.1.0.md) |
+| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.7](./OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook](../operation/OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.2.0](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.2.0.md) |
 
 ### 修订历史
 
 | 版本 | 日期 | 修改人 | 修改摘要 |
 |---|---|---|---|
+| v1.2.0 | 2026-12-17 | AI | 本机联调实测通过（9/9 PASS，证据 doc/test/evidence/p7-mtls/local-mtls-20261217.json）：TLS/mTLS 服务端 ×3 + 调用方 verify 真实握手 + enforce fail-fast 门禁验证；待办清单 ④⑤ 本机段闭环，生产灰度另行登记 |
 | v1.1.0 | 2026-12-17 | AI | 调用方全量接入批次：RingBot v3.10.0 / DPS v2.23.0 / OpenLLM v2.20.0（JWKS 拉取）客户端 verify 接入（TDD 9+9+7 用例）；附录 A 六系统调用面矩阵完整版（S1~S12，含 OpenRAG 适配器未接线登记与排除项口径） |
 | v1.0.0 | 2026-12-16 | AI | 首版：P7-01 方案 A（应用层 mTLS + fail-closed 开关 + DB TLS 仅预留）设计、证书签发交付、明文面清单与收敛状态、验收证据 |
 
@@ -176,3 +177,31 @@ uvicorn xxx:app --host 0.0.0.0 --port 8020 \
 **被调方服务端 TLS**：OpenBase/OpenLLM/DPS/OpenMemory/OpenRAG/RingBot 六服务均为 FastAPI/uvicorn，经 §4.4 启动参数开启（部署配置，无代码改动）；enforce 开关置 true 前必须完成。
 
 **矩阵退出条件映射**：S1~S9 全部具备 verify 注入能力且材料配置后即生效；S10 接线时同步收口；S11 部署复核。明文内部调用归零 = 全矩阵行关闭 + `OPENBASE_INTER_MTLS_ENFORCED=true` 灰度放行。
+
+## 附录 B：本机联调实测记录（v1.2.0，2026-12-17）
+
+**结论：9/9 PASS**。证据：[local-mtls-20261217.json](../test/evidence/p7-mtls/local-mtls-20261217.json)。
+
+**环境**（同机隔离端口，材料由 `gen_internal_certs.py` 签发，私钥不入仓已核）：
+
+| 服务 | 端口 | 服务端证书 | 客户端证书要求 |
+|---|---|---|---|
+| OpenBase | 8443 | server.pem（SAN: localhost/127.0.0.1/openbase/openllm/dps） | 不强制（对 RingBot/OpenLLM JWKS 调用方） |
+| DPS | 8444 | server.pem | `--ssl-cert-reqs 2` 强制 |
+| OpenLLM | 8445 | server.pem | `--ssl-cert-reqs 2` 强制 |
+
+**检查项**：
+
+| 编号 | 验证内容 | 结果 |
+|---|---|---|
+| P1 | OpenBase 服务端 TLS（`/openapi.json` over https，CA 校验） | PASS 200 |
+| P2 | DPS mTLS 握手（客户端证书 → `/health/liveness` 200） | PASS |
+| P3 | DPS 无客户端证书 → TLS 层拒绝（fail-closed） | PASS |
+| P4 | OpenLLM mTLS 握手（客户端证书 → `/health` 200） | PASS |
+| P5 | OpenLLM 无客户端证书 → TLS 层拒绝（fail-closed） | PASS |
+| P6 | **S12 真链路**：OpenLLM `_fetch_jwks` over https + 客户端证书 → OpenBase 8443 JWKS（服务端审计日志记录 200） | PASS JWKS_KEYS=1 |
+| P7 | **S8 调用方真代码路径**：OpenBase `upstream_client_kwargs` 注入 verify → DPS https 200 | PASS verify_injected |
+| P8 | enforce fail-fast：`OPENBASE_INTER_MTLS_ENFORCED=true` + 明文上游 → Settings 启动拒绝（明文项逐一点名） | PASS |
+| P9 | enforce + 全 https 上游 → Settings 构建通过 | PASS |
+
+**残余口径**：本实测覆盖本机段（服务端 TLS 启动参数 + 调用方 verify + enforce 门禁语义）；生产灰度（容器部署 uvicorn/docker-compose 参数落地 + `OPENBASE_INTER_MTLS_ENFORCED=true` 正式放行 + 矩阵逐行关闭核验）仍为部署阶段事项，P7-01 完全退出以生产灰度记录为准。

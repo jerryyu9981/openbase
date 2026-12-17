@@ -1,0 +1,75 @@
+{
+  "test_id": "P7-01-LOCAL-MTLS-20261217",
+  "executed_at": "2026-12-17T13:04:53+08:00",
+  "operator": "AI 编码助手（用户批准的本机联调实测）",
+  "environment": {
+    "mode": "本机联调（同机隔离端口，TLS 服务端 ×3）",
+    "openbase": {
+      "url": "https://127.0.0.1:8443",
+      "server_tls": "server.pem (SAN: localhost,127.0.0.1,openbase,openllm,dps)",
+      "client_cert_required": false
+    },
+    "dps": {
+      "url": "https://127.0.0.1:8444",
+      "client_cert_required": true,
+      "ssl_cert_reqs": 2
+    },
+    "openllm": {
+      "url": "https://127.0.0.1:8445",
+      "client_cert_required": true,
+      "ssl_cert_reqs": 2
+    },
+    "ca": "OpenBase Internal CA (gen_internal_certs.py, RSA2048, 365d)",
+    "client_cert": "openbase-client (EKU clientAuth)"
+  },
+  "checks": [
+    {
+      "name": "P1_openbase_server_tls",
+      "status": "PASS",
+      "detail": "GET /openapi.json -> 200"
+    },
+    {
+      "name": "P2_dps_mtls_handshake",
+      "status": "PASS",
+      "detail": "GET /health/liveness -> 200"
+    },
+    {
+      "name": "P3_dps_no_client_cert_rejected",
+      "status": "PASS",
+      "detail": "预期拒绝，实际: RemoteProtocolError"
+    },
+    {
+      "name": "P4_openllm_mtls_handshake",
+      "status": "PASS",
+      "detail": "GET /health -> 200"
+    },
+    {
+      "name": "P5_openllm_no_client_cert_rejected",
+      "status": "PASS",
+      "detail": "预期拒绝，实际: RemoteProtocolError"
+    },
+    {
+      "name": "P6_openllm_jwks_over_mtls",
+      "status": "PASS",
+      "detail": "JWKS_KEYS 1"
+    },
+    {
+      "name": "P7_openbase_upstream_tls_to_dps",
+      "status": "PASS",
+      "detail": "P7 200 verify_injected"
+    },
+    {
+      "name": "P8_enforced_plaintext_rejected",
+      "status": "PASS",
+      "detail": "  Value error, OPENBASE_INTER_MTLS_ENFORCED=true 要求上游代理地址全部为 https://，以下配置仍为明文：memory_upstream_base, llm_upstream_base, rag_upst"
+    },
+    {
+      "name": "P9_enforced_https_settings_ok",
+      "status": "PASS",
+      "detail": "P9_OK True"
+    }
+  ],
+  "passed": 9,
+  "failed": 0,
+  "run_id": "7b9866af-95dc-40e1-88cd-5b12146eb306"
+}
