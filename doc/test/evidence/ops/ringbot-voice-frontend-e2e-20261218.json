@@ -1,0 +1,132 @@
+{
+  "scenario": "ringbot_voice_frontend_driven_streaming_e2e",
+  "title": "RingBot 前端驱动 AI 自由对话流式 + IVR 混合模式流式端到端实测（真实 PSTN 拓扑）",
+  "date": "2026-12-18",
+  "version_context": "报告 v1.4.0（基线 v1.3.0：RingBot 99198b7 / OpenBase e6706cd）",
+  "environment": {
+    "ringbot_backend": "http://127.0.0.1:8088 (uvicorn main:app, branch feature/v3.8.0-multitenant-candidates)",
+    "ringbot_frontend": "http://localhost:3001 (vite)",
+    "openbase": "http://127.0.0.1:8000 /health 200",
+    "openllm": "http://127.0.0.1:8001 (upstream, OPENBASE_LLM_DELEGATION_MODE=on, OPENBASE_LLM_UPSTREAM_AUTH=jwt)",
+    "freeswitch": "192.168.0.4 (ESL 8021/ClueCon)",
+    "pstn_gateway_did": "075522671504 (三汇)",
+    "simulated_caller": "18002550245",
+    "inbound_test_number": "aie2e (FS dialplan 临时 patch: public 00_inbound_did.xml 'ai XML default'->'aie2e XML default'; default 89_ringbot_ai.xml '^(ai|'->'^(ai|aie2e|'; 每轮实测后幂等还原+reloadxml)"
+  },
+  "frontend_walkthrough": [
+    {
+      "step": "W1 登录 + 号码池登记",
+      "actions": "Playwright headless: / -> 登录页(重定向 /login?redirect=/cockpit) -> UI 登录 step4_e2e -> /cockpit -> /platform/user-phones -> 新增号码表单(归属用户 step4_e2e / 号码 aie2e / 备注 E2E 流式实测呼入测试号) -> 确定",
+      "assert": "toast 成功 + 表格 rows_with_aie2e=1",
+      "api_followup": "PUT /api/v3/user-phones/{id} direction=outbound->inbound（UI 表单无 direction 字段，API 补充，报告已注明）",
+      "result": "PASS"
+    },
+    {
+      "step": "W2 IVR 流程创建到发布激活",
+      "actions": "UI /platform/ivr 新建流程(app_id=app_call_report allow-create select, name=AI流式实测-前端驱动-20261218) -> API PUT nodes(n-welcome play / n-ai ai_dialog stage=intake slots=[topic,phone_number] max_turns=6 fallback n-end / n-end end) -> API validate?include_ai=true (0 failed) -> API PUT hybrid-policy mode=hybrid -> UI 发布抽屉(变更说明+审批单号 E2E-AI-STREAM-20261218) -> 提交发布",
+      "assert": "status=published version=v0.3; artifact ir-a739a47d76fc compile+activate; UI 发布链路（含审批单号必填）实测可用",
+      "flow_id": "IVR-6afe1a7fac5b",
+      "result": "PASS"
+    },
+    {
+      "step": "W3 呼入路由创建（hybrid）",
+      "actions": "UI /platform/ivr '路由裁决' tab(RoutePolicyTable/RoutePolicyForm drawer) -> 新增路由策略(呼入号码 aie2e 从号码池下拉选择 / 落地应用 app_call_report / IVR 流程绑定 / 对话模式 radio=混合 / 优先级 5) -> 保存",
+      "assert": "API active 路由 route-d59929cd0800: dialog_mode=hybrid priority=5 flow_id=IVR-6afe1a7fac5b",
+      "route_id": "route-d59929cd0800",
+      "result": "PASS"
+    },
+    {
+      "step": "W4 路由切换 ai_free（Round-AIFREE 前置）",
+      "actions": "UI 路由裁决 tab -> aie2e 混合行 -> 编辑 drawer -> 对话模式 radio=自由对话 -> 保存",
+      "assert": "API active 路由 dialog_mode=ai_free（flow_id 保留不影响: route_resolver mode=ai_free -> decision=ai -> 自由对话引擎）",
+      "result": "PASS"
+    }
+  ],
+  "round_ivr_hybrid": {
+    "description": "经前端配置的 hybrid 流程真实 PSTN 呼入（originate loopback/075522671504/public/XML，timeline wav = sil5+speech1+sil10+speech2+sil10, 42.68s）",
+    "rounds": [
+      {
+        "round": "S1(冷态)",
+        "call_uuid": "rb-e2e-ivr-1797533464",
+        "ivr_session": "ivrs-41693a96fe91 (completed, current_node_id=n-end, end_reason=END, dialog_mode=hybrid, current_mode=hybrid)",
+        "asr_transcript_chars": 35,
+        "partial_ai_reply_count": 2,
+        "partial_samples": [
+          "好的，已收到您想咨询宽带包装的问题，联系电话也记下了。",
+          "稍后会有专人为您跟进，请问还有其他需要咨询的吗？"
+        ],
+        "first_token_latency_ms": 2886,
+        "perceived_latency_sec": 3.581,
+        "log_evidence": ["SIP 媒体已建立(PCMU rtp=63120)", "IVR ASR 监听已启动 bargein=True", "IVR 播报被语音打断 generation=2", "呼入语音转写到达 chars=35 node=n-ai", "LLM 流式首包 latency_ms=2886 model=deepseek-v4-flash", "AI 调用审计 chat.stream latency_ms=4984 SUCCESS", "IVR 语音续跑完成"]
+      },
+      {
+        "round": "S2(热态)",
+        "call_uuid": "rb-e2e-ivr-1797533562",
+        "ivr_session": "ivrs-25d6f47b966a (completed, current_node_id=n-end, end_reason=END, turn_count=1, dialog_mode=hybrid)",
+        "partial_ai_reply_count": 2,
+        "first_token_latency_ms": 1501,
+        "perceived_latency_sec": 2.196,
+        "log_evidence": ["LLM 流式首包 latency_ms=1501", "IVR 播报被语音打断", "呼入语音转写到达", "AI 调用审计 chat.stream SUCCESS"]
+      }
+    ],
+    "perceived_latency_formula": "0.650(VAD 端点静音) + first_token_ms/1000 + 0.045(首句合成)",
+    "conclusion": "IVR hybrid 流式：冷态 3.581s / 热态 2.196s，与 v1.3.0 基线(1.674-1.769s 热态)同量级，流式证据(partial ai_reply / first_token / barge-in)完整"
+  },
+  "round_aifree_streaming": {
+    "description": "UI 切路由 dialog_mode=ai_free 后真实 PSTN 呼入自由对话引擎（call_session.dialog_mode=ai_free, decision=ai, 无新 ivr_session）",
+    "defect_found_and_fixed": {
+      "id": "RB-E2E-20261218-LLM-DELEGATION-EMPTY-STREAM",
+      "severity": "P1",
+      "symptom": "ai_free 呼入每轮 LLM 流式返回空（'语音对话 LLM 流式返回为空' attempt=1/2 deepseek-v4-flash 与 attempt=2/2 qwen2.5:0.5b 均空, latency 119-338ms），'流式回复开始出声'实际为空回复兜底；IVR ai_dialog 路径同模型 deepseek-v4-flash 正常流式",
+      "root_cause": "RingBot voice_dialog.respond_stream 将委托主体(subject)透传给 LLM 流式调用 -> llm-proxy 以委托令牌出站（OPENBASE_LLM_DELEGATION_MODE=on + OPENBASE_LLM_UPSTREAM_AUTH=jwt -> ctx-jwt + 来电用户身份头）-> OpenLLM 侧对委托通道稳定空流；agent key/用户通道正常。辅助因素：本地 ollama(11434) 未运行导致 qwen2.5:0.5b fallback 恒空",
+      "diagnosis_chain": [
+        "直调 llm-proxy(agent key): default(None) -> error 4003 必填参数缺失 query; model=default(str) -> error 2001 模型不存在; 显式模型(deepseek/qwen) -> 正常流式",
+        "带身份头/会话头/长 system 上下文复现均成功 -> 排除形状因素",
+        "真实委托令牌通道复现失败(401 未认证或 Token 失效, 委托令牌形状差异) -> 锁定委托通道",
+        "OpenBase .env: LLM_DELEGATION_MODE=on + UPSTREAM_AUTH=jwt -> 委托与 agent key 是两条上游管道"
+      ],
+      "fix": "voice_dialog.respond_stream 不再向 LLM 流式调用传递 subject（LLM 走用户通道, session_id 头保留）; memory/dps/rag 委托不受影响（VOICE_LLM_DELEGATION_ENABLED=1 保持）",
+      "tdd": "RED: test_respond_stream_does_not_delegate_llm 断言 kwargs 无 subject -> 失败确认; GREEN: voice_dialog.py 移除 kwargs['subject'] 传递 -> 18 passed; 相关簇(test_v3_llm_streaming + test_v3_voice_runtime + test_ivr_ai_stream + test_v3_inbound) 67 passed; ruff 两文件 lint 与 HEAD 基线一致(70/14)零新增"
+    },
+    "rounds": [
+      {
+        "round": "A1(修复前, 缺陷取证)",
+        "call_session": "call-901e3d5f1b67 (inbound ai_free ended completed turn_count=3)",
+        "llm_stream_result": "empty x4 (deepseek + qwen, 每轮 2 attempt)",
+        "evidence": ["委托令牌申请成功 aud=openbase-llm-proxy", "语音对话 LLM 流式返回为空 attempt=1/2 + 2/2", "流式回复开始出声 turn=1/2(空回复兜底出声)", "语音记忆写入完成 scope=presales x2"]
+      },
+      {
+        "round": "A2(关闭 LLM 委托验证用户通道)",
+        "call_session": "call-99d64cc6bc22 (inbound ai_free ended completed)",
+        "first_token_latency_ms": 1081,
+        "perceived_latency_sec": 1.776,
+        "llm_stream_result": "SUCCESS deepseek-v4-flash latency_ms=2309 无重试",
+        "note": "memory remember 403 PERM_CLAIM_MISMATCH(user_id vs identity claims)——VOICE_LLM_DELEGATION_ENABLED=0 关闭了 memory 委托所致, 证实修复方向应为仅 LLM 不委托"
+      },
+      {
+        "round": "A3(最终验证: 代码修复 + 委托保留)",
+        "call_session": "call-6c41dcf3b54d (inbound ai_free ended completed turn_count=2, evidence_id=e70191eb)",
+        "first_token_latency_ms": 1650,
+        "perceived_latency_sec": 2.345,
+        "llm_stream_result": "SUCCESS deepseek-v4-flash latency_ms=2485 无重试",
+        "stream_playback": "流式回复开始出声 turn=1 guard_ms=1500",
+        "memory_writeback": "语音记忆写入完成 user_id=180****0245 scope=presales retention_days=180 (PERM_CLAIM_MISMATCH 修复确认)",
+        "log_evidence": ["SIP 媒体已建立(PCMU rtp=49468)", "mode=ai 语音会话已建立", "委托令牌 x5(llm/memory/dps/rag, rag 1 次失败回退用户 JWT 降级机制正常)", "语音记忆预取 hits=8", "语音画像预取 chars=11", "提前识别未命中 wait_ms=406(ai_free 转写消费日志口径)", "RAG retrieve SUCCESS 745ms", "流式回复开始出声", "chat.stream SUCCESS", "记忆写回", "挂机 completed"]
+      }
+    ],
+    "conclusion": "ai_free 流式端到端可行: first_token 1081-1650ms, 感知延时 1.776-2.345s, 流式出声 + 记忆写回(scope=presales)闭环"
+  },
+  "observations": [
+    "F6: ai_free 单通会话仅处理 1 轮语音（speech2 转写未触发 turn2, 回复播放窗口覆盖 timeline 第二段; IVR hybrid 轮无此现象）——登记为已知边界观察",
+    "F7: ai_free 路径抢话检测关闭（'抢话检测已关闭 session=...（保证回复完整播放）'）, 无 barge-in——设计行为, 与 IVR hybrid(播报可被打断)不同",
+    "F8: OpenBase ctx-jwt 委托通道在 OpenLLM 侧空流的 OpenLLM 侧根因未修（RingBot 侧已规避）; OpenLLM err 日志另有 dps 403 租户映射缺失记录（dps_code_map_miss）",
+    "F9: 本地 ollama(11434) 未运行 -> VOICE_LLM_FALLBACK_MODEL=qwen2.5:0.5b 空流恒现, fallback 链失效（环境项）",
+    "F10: OpenBase(8000)/OpenLLM(8001) 服务日志在 12-17 15:59Z/11:48Z 后停写（stdout 断流, 进程存活响应正常）——运维项: 日志句柄需巡检"
+  ],
+  "cleanup": {
+    "dialplan": "每轮 finally 幂等还原 + reloadxml（round 脚本自动执行, 3 轮 PASS dialplan_restored）",
+    "fs_audio": "待清理 D:/FreeSWITCH/sounds/rb_timeline.wav（见报告 §11 执行记录）",
+    "test_data": "aie2e 号码池行 + route-d59929cd0800 路由 + IVR-6afe1a7fac5b 流程待清理（见报告 §11 执行记录）",
+    "scripts": "临时脚本位于 %TEMP%/rbe2e（workspace 外）, walk1-w4/round_ivr/round_aifree/diag1-17/e2e_common"
+  }
+}
