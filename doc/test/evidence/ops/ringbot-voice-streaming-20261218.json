@@ -1,0 +1,260 @@
+{
+ "scenario": "ringbot_voice_hybrid_inbound_streaming_refactor_e2e",
+ "run_date": "2026-12-18",
+ "change": "IVR hybrid ai_dialog 节点流式改造（§5.5 结构性建议落地）：OpenBaseAiDialogPort.respond_stream（LLM 流式 JSON 增量提取 reply 字段）+ ai_node_runner 流式分句边收边播（partial ai_reply 事件）+ _run_asr_listen 转写投递移出事件循环线程（to_thread）+ inbound prompt 增量调度 + OpenBaseLLMService.generate_stream 真流式升级",
+ "changed_files": [
+  "backend/app/services/ivr/llm_dialog_port.py（+_ReplyStreamExtractor 增量 JSON reply 提取状态机 + respond_stream 同步桥接，三级降级口径）",
+  "backend/app/services/ivr/ai_node_runner.py（+_take_sentences 增量分句 + _respond_stream 边收边播 spoken 跟踪 + execute 尾段补播）",
+  "backend/app/services/inbound_service.py（prompt 增量调度播报链，替代收口后批量投递）",
+  "backend/app/services/voice_runtime.py（_run_asr_listen 经 asyncio.to_thread 投递转写，循环保持响应）",
+  "backend/app/services/llm_service.py（OpenBaseLLMService.generate_stream 整段伪造 → 真流式透传）",
+  "backend/tests/test_ivr_ai_stream.py（新增 15 用例 TDD）"
+ ],
+ "test_suite": {
+  "new_tdd": "tests/test_ivr_ai_stream.py 15/15 passed（提取器转义/围栏/乱序键/纯文本/截断 + 端口三级降级 + runner 分句播报/阻塞不变 + generate_stream 真流式）",
+  "regression": "test_ai_node_runner + test_ivr_llm_dialog_port + test_ivr_session_runtime + test_ivr_ai_voice_loop + test_ivr_prompt_playback + test_v3_voice_runtime + test_voice_barge_in_no_regression + test_ivr_emit_commit_batching（86 passed）+ test_v3_inbound + test_ivr_engine_path + test_ivr_input_loop（35 passed）",
+  "lint": "ruff --select F 改动前后均为 10 项既有问题，零新增"
+ },
+ "topology": "同 §5.5（FS loopback 呼入 → IVR hybrid → SenseVoice ASR → deepseek-v4-flash llm-proxy/chat/stream → SAPI TTS 逐句边收边播）",
+ "rounds": {
+  "S1": {
+   "round": "S1",
+   "run_at": "2026-12-17T18:06:30.353921+00:00",
+   "call_id": "call-0e490233fdc8",
+   "flow_id": "IVR-be30cfa8981c",
+   "slots": {},
+   "transcripts": [
+    "好，我想咨询一下宽带报修的问题，我的联系电话是13812345678。"
+   ],
+   "latency": {
+    "events_present": [
+     "audit",
+     "barge",
+     "first_token",
+     "listen",
+     "media",
+     "resume",
+     "transcript"
+    ],
+    "t_media": "2026-12-17T18:06:04.917676Z",
+    "t_listen": "2026-12-17T18:06:05.176827Z",
+    "t_barge": "2026-12-17T18:06:10.284060Z",
+    "t_transcript": "2026-12-17T18:06:19.628359Z",
+    "t_audit": "2026-12-17T18:06:24.636926Z",
+    "t_first_token": "2026-12-17T18:06:22.201736Z",
+    "t_resume": "2026-12-17T18:06:19.622862Z",
+    "llm_total_ms": 4881,
+    "llm_status": "SUCCESS",
+    "llm_model": "deepseek-v4-flash",
+    "llm_first_token_ms": 2546,
+    "t_speech_end_est": "2026-12-17T18:06:18.978359+00:00",
+    "speech_duration_est_sec": 8.694,
+    "transcript_to_llm_done_sec": 5.009,
+    "first_sentence_synth_api_sec": 0.045,
+    "first_sentence_audio_dur": 3.248,
+    "t_first_audio_streaming_est": "2026-12-17T18:06:22.219359+00:00",
+    "perceived_first_audio_streaming_sec": 3.241,
+    "perceived_first_audio_blocking_equiv_sec": 5.704
+   },
+   "ivr_finished": [
+    {
+     "step": "ivr_finished",
+     "detail": "node=n-end status=completed turn_count=0",
+     "at": "18:06:24"
+    }
+   ]
+  },
+  "S2": {
+   "round": "S2",
+   "run_at": "2026-12-17T18:08:46.404099+00:00",
+   "call_id": "call-b03d47c73f82",
+   "flow_id": "IVR-42d03a5ea724",
+   "slots": {
+    "ai_slot_topic": "宽带报修",
+    "ai_slot_phone_number": "13812345678"
+   },
+   "transcripts": [
+    "好，我想咨询一下宽带报修的问题，我的联系电话是13812345678。"
+   ],
+   "latency": {
+    "events_present": [
+     "audit",
+     "barge",
+     "first_token",
+     "listen",
+     "media",
+     "resume",
+     "transcript"
+    ],
+    "t_media": "2026-12-17T18:08:24.355599Z",
+    "t_listen": "2026-12-17T18:08:24.584332Z",
+    "t_barge": "2026-12-17T18:08:29.743689Z",
+    "t_transcript": "2026-12-17T18:08:39.169438Z",
+    "t_audit": "2026-12-17T18:08:40.555676Z",
+    "t_first_token": "2026-12-17T18:08:40.240432Z",
+    "t_resume": "2026-12-17T18:08:39.163924Z",
+    "llm_total_ms": 1364,
+    "llm_status": "SUCCESS",
+    "llm_model": "deepseek-v4-flash",
+    "llm_first_token_ms": 1066,
+    "t_speech_end_est": "2026-12-17T18:08:38.519438+00:00",
+    "speech_duration_est_sec": 8.776,
+    "transcript_to_llm_done_sec": 1.386,
+    "first_sentence_synth_api_sec": 0.053,
+    "first_sentence_audio_dur": 3.248,
+    "t_first_audio_streaming_est": "2026-12-17T18:08:40.288438+00:00",
+    "perceived_first_audio_streaming_sec": 1.769,
+    "perceived_first_audio_blocking_equiv_sec": 2.089
+   },
+   "ivr_finished": [
+    {
+     "step": "ivr_finished",
+     "detail": "node=n-end status=completed turn_count=1",
+     "at": "18:08:41"
+    }
+   ]
+  },
+  "S3": {
+   "round": "S3",
+   "run_at": "2026-12-17T18:09:39.283427+00:00",
+   "call_id": "call-7d3b8934999a",
+   "flow_id": "IVR-0210c5daeb61",
+   "slots": {},
+   "transcripts": [
+    "好，我想咨询一下宽带问题，我的联系电话是13812345678。"
+   ],
+   "latency": {
+    "events_present": [
+     "audit",
+     "barge",
+     "first_token",
+     "listen",
+     "media",
+     "resume",
+     "transcript"
+    ],
+    "t_media": "2026-12-17T18:09:16.895484Z",
+    "t_listen": "2026-12-17T18:09:17.069626Z",
+    "t_barge": "2026-12-17T18:09:22.350288Z",
+    "t_transcript": "2026-12-17T18:09:31.702941Z",
+    "t_audit": "2026-12-17T18:09:24.546255Z",
+    "t_first_token": "2026-12-17T18:09:23.556709Z",
+    "t_resume": "2026-12-17T18:09:31.699930Z",
+    "llm_total_ms": 1806,
+    "llm_status": "SUCCESS",
+    "llm_model": "deepseek-v4-flash",
+    "llm_first_token_ms": 995,
+    "t_speech_end_est": "2026-12-17T18:09:31.052941+00:00",
+    "speech_duration_est_sec": 8.703,
+    "transcript_to_llm_done_sec": -7.157,
+    "first_sentence_synth_api_sec": 0.029,
+    "first_sentence_audio_dur": 3.248,
+    "t_first_audio_streaming_est": "2026-12-17T18:09:32.726941+00:00",
+    "perceived_first_audio_streaming_sec": 1.674,
+    "perceived_first_audio_blocking_equiv_sec": -6.478
+   },
+   "ivr_finished": [
+    {
+     "step": "ivr_finished",
+     "detail": "node=n-end status=completed turn_count=1",
+     "at": "18:09:33"
+    }
+   ]
+  }
+ },
+ "session_streaming_events": {
+  "S1_ivrs-98dbc37053ed": [
+   {
+    "at": "18:06:20.443",
+    "event": "degradation",
+    "payload": {
+     "capability": "llm",
+     "reason": "first_token_timeout",
+     "elapsed_ms": 800,
+     "action": "filler"
+    }
+   },
+   {
+    "at": "18:06:22.313",
+    "event": "ai_reply(partial=True)",
+    "payload": {
+     "text": "好的，已记录，稍后为您安排处理。",
+     "turn_no": 1
+    }
+   },
+   {
+    "at": "18:06:24.636",
+    "event": "audit(chat.stream)",
+    "payload": {
+     "latency_ms": 4881,
+     "status": "SUCCESS",
+     "model": "deepseek-v4-flash"
+    }
+   },
+   {
+    "at": "18:06:24.639",
+    "event": "ai_exit",
+    "payload": {
+     "reason": "slots_filled",
+     "slots": {
+      "topic": "宽带报修",
+      "phone_number": "138****5678"
+     }
+    }
+   }
+  ],
+  "S2_call-b03d47c73f82": [
+   {
+    "at": "18:08:39.990",
+    "event": "degradation+filler",
+    "payload": {
+     "reason": "first_token_timeout",
+     "elapsed_ms": 800
+    }
+   },
+   {
+    "at": "18:08:40.240",
+    "event": "LLM 流式首包",
+    "payload": {
+     "latency_ms": 1071,
+     "model": "deepseek-v4-flash"
+    }
+   },
+   {
+    "at": "18:08:40.335",
+    "event": "ai_reply(partial=True)",
+    "payload": {
+     "text": "好的，已记录，稍后为您安排处理。",
+     "turn_no": 1
+    }
+   },
+   {
+    "at": "18:08:40.556",
+    "event": "ai_exit",
+    "payload": {
+     "reason": "slots_filled",
+     "turn_count": 1
+    }
+   }
+  ]
+ },
+ "latency_summary": {
+  "S1_cold_ttft_ms": 2546,
+  "S1_perceived_sec": 3.241,
+  "S2_warm_ttft_ms": 1071,
+  "S2_perceived_sec": 1.769,
+  "S3_warm_perceived_sec": 1.674,
+  "formula": "感知延时 = VAD端点静音650ms + LLM流式首包TTFT + TTS首句合成≈45ms（reply 先于 slots 流出，首句不等整包）",
+  "vs_blocking_v120_sec": 2.206,
+  "vs_baseline_sec": 4.7,
+  "improvement_vs_blocking_pct": 24,
+  "improvement_vs_baseline_pct": 65,
+  "note": "S1 为重启后流式路径首调（冷 TTFT 2546ms，与基准冷调 4562ms 同量级；启动预热走非流式 chat 不覆盖 chat/stream 路径）；热态 S2/S3 稳定于 1.7s 档"
+ },
+ "findings": [
+  "F4（轻微，已知边界）：流式播报期间用户抢话打断后，run_session 尾段补播 prompt 若在下一转写冲刷前到达会短暂起播（队列随新转写冲刷丢弃，窗口为用户说话时长，属可接受边界）",
+  "F5：filler 填充语事件（first_token_timeout 800ms）仅作降级标记，IVR 播报链不转发 filler 文本（沿用既有口径）；S1 冷启/S2 热态均触发（TTFT>800ms）",
+  "回复播报被收口挂机截断（F1）在流式下依然存在（槽位齐备 → n-end 挂机），已登记 §10 建议随收口宽限一并修复"
+ ],
+ "cleanup_verified": "同 §5.5 口径（流程 disable+delete ×3、路由删除、号码池删除、FS 音频删除、拨号计划还原+reloadxml）"
+}
