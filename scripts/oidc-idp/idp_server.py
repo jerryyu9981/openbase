@@ -203,6 +203,7 @@ async def authorize(
     response_type: str,
     scope: str = "openid",
     state: str = "",
+    nonce: str = "",
     request: Request = None,
 ) -> Response:
     """授权端点：无登录态返回登录页；已登录签发 code 302 回 redirect_uri。"""
@@ -220,6 +221,7 @@ async def authorize(
         params = urllib.parse.urlencode({
             "client_id": client_id, "redirect_uri": redirect_uri,
             "response_type": response_type, "scope": scope, "state": state,
+            "nonce": nonce,
         })
         page = f"""<!doctype html><html lang="zh"><head><meta charset="utf-8">
 <title>OpenBase 本地 IdP 登录</title></head><body style="font-family:sans-serif">
@@ -239,6 +241,7 @@ async def authorize(
         "redirect_uri": redirect_uri,
         "sub": user["sub"],
         "scope": scope,
+        "nonce": nonce or None,
         "exp": time.time() + AUTH_CODE_TTL,
     }
     location = f"{redirect_uri}?{urllib.parse.urlencode({'code': code, 'state': state})}"
@@ -309,7 +312,7 @@ async def token(request: Request) -> Response:
         "exp": now + ACCESS_TTL,
         "iat": now,
         "auth_time": now,
-        "nonce": None,
+        "nonce": rec.get("nonce"),
         **claims,
     }
     id_token = _sign_jws(id_token_payload)

@@ -16,6 +16,21 @@
     "shared_infra": "PG/Redis/Qdrant/Neo4j/MinIO @ 192.168.0.151（checkall 全通）",
     "jwt": "RS256 kid=ob-ctx-2026b, iss=openbase, aud=openbase-api"
   },
+  "extended_link_verification": {
+    "date": "2026-12-17",
+    "items": [
+      {"link": "OpenBase llm-proxy SSE 流式 chat（mode=auto，aud=openllm ctx 鉴权）", "result": "200，事件序列 routing → chunk×82 → done 完整透传（含 attribution/writeback 元数据）"},
+      {"link": "OpenBase → OpenMemory 记忆写读闭环（remember → 列表 33→34 确认 → recall 200）", "result": "PASS（id=ceaacfc1-4e3c-4ec1-ab91-c5fa93e5216a，persistent）"},
+      {"link": "graph-worker 记忆 → Neo4j 图投影", "result": "PASS（新记忆数秒内落图，owner/user_id/tenant_code/memory_type/is_valid 属性齐全，总 3503 节点）"},
+      {"link": "RingBot /api/v3/memory/health 监控面", "result": "200（hit_rate 0.4783 / success_rate 1.0 / circuit closed / written 4）"},
+      {"link": "DPS 画像同步计算（dps-proxy /portraits/calculate?async=false）", "result": "200（basic/behavior 维度分数+标签+置信度完整返回）"},
+      {"link": "OIDC 授权码登录流（前端按钮 → 8090 IdP → callback）", "result": "PASS（修复 R6 后：callback 200 签发 RS256 令牌 sub=5 username=oidc-admin）"}
+    ],
+    "behavioral_notes": [
+      "memory-proxy remember 的 user_id 与身份 claims 不一致 → PERM_CLAIM_MISMATCH（委托防串写门禁按设计工作）",
+      "RingBot LLM 预热窗口 10s（VOICE_LLM_WARMUP_TIMEOUT_SECONDS）小于 deepseek-v4-flash 首响 → 预热记失败属性能项，链路本身 200（OpenLLM 侧完成生成返回 200）"
+    ]
+  },
   "regressions_found_and_fixed": [
     {
       "id": "R1",
@@ -52,6 +67,13 @@
       "root_cause": "上一会话按 3000 拉起后端，与仓规范（v3.8.0 部署记录 backend 8088 / frontend 3001）不符",
       "fix": "RingBot 后端重启至规范端口 8088",
       "verification": "/health 200；前端 /api 经 vite 代理可达（401 快速响应证明链路通）"
+    },
+    {
+      "id": "R6",
+      "symptom": "OIDC 授权码流 callback 401：oidc id_token nonce mismatch（浏览器实测复现）",
+      "root_cause": "本地 IdP（scripts/oidc-idp/idp_server.py）token 端点签发 ID Token 时 nonce 硬编码为 None，且 authorize 端点不接收/不保存 nonce",
+      "fix": "authorize 签名补 nonce 参数并随 code 记录存入 _auth_codes，登录页回跳参数透传 nonce，token 端点以 rec.nonce 回填 ID Token",
+      "verification": "HTTP 全流程模拟：authorize → IdP 登录 → 授权 302 → OpenBase callback 200，签发 RS256 access_token（kid=ob-ctx-2026b，sub=5，username=oidc-admin）"
     }
   ],
   "backend_endpoint_matrix": {
@@ -72,6 +94,6 @@
     "ruff": "All checks passed",
     "pytest_full": "exit 0 全绿（2026-12-17 复跑；首轮 60+ 失败均为本地 .env（OPENBASE_LLM_UPSTREAM_AUTH=jwt + RS256 材料）经 pydantic-settings env_file 泄漏进测试进程所致，非本批次代码回归；tests/conftest.py 以 env var > env_file 优先级 setdefault 恢复 HS256/api_key 测试基线后全绿；涉及 16 测试文件 256 用例先行复跑验证）"
   },
-  "graph_worker_alert": "「进程提前退出」复核为误报：err.log 仅 INFO 级启动日志（Neo4j 索引已存在通知 + metrics 端点监听成功），当前 PID 心跳 PASS",
-  "pending": [],
+  "graph_worker_alert": "「进程提前退出」复核为误报：err.log 仅 INFO 级启动日志（Neo4j 索引已存在通知 + metrics 端点监听成功），当前 PID 心跳 PASS；后续扩展验证中 Neo4j 投影实时确认（见 extended_link_verification）",
+  "pending": []
 }
