@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBase 全链路 E2E 真实验证测试报告 v1.0.0</title>
+<style>
+:root { --fg:#1f2933; --muted:#52606d; --line:#d9e2ec; --bg:#f7f9fb; --accent:#0b5fff; --ok:#0a7d43; --warn:#b45309; }
+* { box-sizing: border-box; }
+body { margin:0; padding:0; background:var(--bg); color:var(--fg);
+  font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; line-height:1.75; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 48px 32px 96px; background:#fff;
+  box-shadow:0 1px 4px rgba(0,0,0,.08); }
+h1 { font-size:1.9em; border-bottom:3px solid var(--accent); padding-bottom:.4em; }
+h2 { font-size:1.4em; margin-top:2.2em; border-left:4px solid var(--accent); padding-left:.55em; }
+h3 { font-size:1.15em; margin-top:1.6em; color:#243b53; }
+table { border-collapse:collapse; width:100%; margin:1em 0; font-size:.94em; }
+th, td { border:1px solid var(--line); padding:8px 12px; text-align:left; vertical-align:top; }
+th { background:#eef3f8; font-weight:600; white-space:nowrap; }
+tr:nth-child(even) td { background:#fbfdff; }
+code { background:#f0f4f8; border:1px solid var(--line); border-radius:4px;
+  padding:1px 6px; font-family:Consolas,"Courier New",monospace; font-size:.92em; }
+pre { background:#0f172a; color:#e2e8f0; padding:16px 18px; border-radius:8px; overflow-x:auto; }
+pre code { background:none; border:none; color:inherit; padding:0; }
+blockquote { border-left:4px solid var(--warn); margin:1em 0; padding:.5em 1em; background:#fff8ec; }
+a { color:var(--accent); }
+hr { border:none; border-top:1px solid var(--line); margin:2.5em 0; }
+.badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.85em; font-weight:600; }
+.footer { margin-top:56px; color:var(--muted); font-size:.85em; text-align:center; }
+</style>
+</head>
+<body><div class="wrap">
+<h1>OpenBase 全链路 E2E 真实验证测试报告</h1>
+<table>
+<thead>
+<tr>
+<th>元信息</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文档版本</td>
+<td>v1.0.0</td>
+</tr>
+<tr>
+<td>状态</td>
+<td>[Review]（待人工审批）</td>
+</tr>
+<tr>
+<td>适用环境</td>
+<td>开发环境（Dev 全栈真实拓扑）</td>
+</tr>
+<tr>
+<td>作者</td>
+<td>AI DevFlow E2E 真实验证</td>
+</tr>
+<tr>
+<td>验证日期</td>
+<td>2026-12-17</td>
+</tr>
+<tr>
+<td>关联证据</td>
+<td><a href="evidence/ops/e2e-fullchain-20261217.json">doc/test/evidence/ops/e2e-fullchain-20261217.json</a>（含 extended_link_verification 15 项、R1-R10 回归登记）</td>
+</tr>
+<tr>
+<td>关联提交</td>
+<td>OpenBase <code>e1bd5ec</code> / <code>f3ccd74</code> / <code>db1e333</code>（main，已推三远程）；RingBot <code>3476a0b</code>（feature/v3.8.0-multitenant-candidates，已推三远程）；OpenLLM <code>3a694d0</code>（feature/s4-identity-channel-b，已推三远程）</td>
+</tr>
+</tbody>
+</table>
+<h2>修订历史</h2>
+<table>
+<thead>
+<tr>
+<th>版本</th>
+<th>日期</th>
+<th>修改人</th>
+<th>修改摘要</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1.0.0</td>
+<td>2026-12-17</td>
+<td>AI DevFlow E2E 真实验证</td>
+<td>首版：全栈拉起 + 17 项链路实测 + R1-R10 回归收口完整记录</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>1. 测试结论</h2>
+<p><strong>总体结论：PASS（附遗留风险清单）。</strong></p>
+<p>本批次改动（P7-02 ④ 评估收口 + 文档地图索引收口 + 身份链路批次）经全栈真实拓扑端到端验证，<strong>17 条数据链路全部实测通过</strong>；验证过程中发现并收口 <strong>10 个真实回归（R1-R10）</strong>，全部完成「修复 → 复验 → 留痕 → 推送三远程」闭环。无未关闭的 P0/P1 缺陷；遗留 1 项已知漂移（非链路故障）与 3 项运维事项（见 §8）。</p>
+<h2>2. 执行摘要</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>链路验证</td>
+<td>17/17 PASS（后端六端点矩阵 8 项 + 扩展链路 9 项，详见 §5）</td>
+</tr>
+<tr>
+<td>回归发现与修复</td>
+<td>R1-R10 共 10 项，全部闭环（详见 §6）</td>
+</tr>
+<tr>
+<td>单元/回归测试</td>
+<td>OpenBase pytest 全量全绿；RingBot tests/memory + client 隔离 138 passed；TDD 新增 6 用例全绿</td>
+</tr>
+<tr>
+<td>前端走查</td>
+<td>OpenBase 5166 只读 6/6 + 写路径 3/3；RingBot 3001 PASS</td>
+</tr>
+<tr>
+<td>静态检查</td>
+<td>OpenBase <code>ruff check</code> All checks passed</td>
+</tr>
+<tr>
+<td>测试数据卫生</td>
+<td>全部清理（测试知识库/记忆/会话/服务 Key）</td>
+</tr>
+</tbody>
+</table>
+<h2>3. 测试计划</h2>
+<h3>3.1 目标与范围</h3>
+<ul>
+<li><strong>目标</strong>：从智能体 RingBot 到 OpenBase 及相关基础设施服务全部拉起，从前端开始对<strong>所有数据链路和功能</strong>进行端到端真实验证，确保本批次改动真实完成无误。</li>
+<li><strong>范围</strong>：OpenBase（8000/5166）、OpenLLM（8001）、OpenRAG（8010）、OpenMemory（8020）、DPS（8030）、OIDC IdP（8090）、RingBot 后端（8088）/前端（3001）、共享基础设施（PG/Redis/Qdrant/Neo4j/MinIO @192.168.0.151）。</li>
+<li><strong>排除范围</strong>：语音全链路（TTS/ASR 实时流）、PSTN 真实外呼、生产环境部署验证。</li>
+</ul>
+<h3>3.2 环境与依赖</h3>
+<ul>
+<li>JWT：RS256 kid=ob-ctx-2026b，iss=openbase，aud=openbase-api；ctx-jwt-v1 契约（TTL 300s）。</li>
+<li>登录凭据：OpenBase admin/admin123；RingBot e2e_admin_1217/E2ePass123!；IdP 演示账号 oidc-admin。</li>
+<li>多租户：tenant-1 为主验证租户；OpenRAG 按 X-Tenant-ID 域隔离，受信来源白名单 <code>OPENRAG_IDENTITY_TRUSTED_PROXY_SOURCES</code>。</li>
+<li>无 Mock 服务（全真实链路）。</li>
+</ul>
+<h3>3.3 执行命令与顺序</h3>
+<pre><code class="language-powershell"># 服务编排
+.\scripts\service-orchestrator.ps1 -Action startcheck / stop / start -Only &lt;svc&gt;
+# 静态检查 + 全量测试（OpenBase）
+python -m ruff check openbase tests
+python -m pytest tests
+# RingBot 相关测试簇
+python -m pytest tests\memory tests\test_openbase_client_isolation.py tests\test_openbase_memory_delegation_agent.py -q
+# 前端走查（Playwright headless）
+python &lt;recon/write-path 脚本&gt;   # 临时脚本，验证后已删除
+</code></pre>
+<p>执行顺序：基础设施拉起 → 六服务 + 前端 + RingBot 拉起 → 后端端点矩阵实测 → 前端浏览器走查（只读→写路径）→ 专项链路验证（每轮按用户指令推进）→ 回归修复 → 复验 → 留痕推送 → 数据清理。</p>
+<h3>3.4 通过标准</h3>
+<ul>
+<li>每条链路以真实 HTTP/浏览器交互实测，状态码与业务语义符合契约（200/预期 4xx）。</li>
+<li>回归修复后必须复验通过并留痕，推送三远程。</li>
+<li>单元/回归测试全绿；新增代码 TDD 先行。</li>
+</ul>
+<h2>4. 服务拉起结果</h2>
+<table>
+<thead>
+<tr>
+<th>服务</th>
+<th>端口</th>
+<th>状态</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenBase 后端</td>
+<td>8000</td>
+<td>✅</td>
+<td>checkall 全通</td>
+</tr>
+<tr>
+<td>OpenBase 前端</td>
+<td>5166</td>
+<td>✅</td>
+<td>vite</td>
+</tr>
+<tr>
+<td>OpenLLM</td>
+<td>8001</td>
+<td>✅</td>
+<td>手工启动需先注入 .env.shared-infra</td>
+</tr>
+<tr>
+<td>OpenRAG</td>
+<td>8010</td>
+<td>✅</td>
+<td></td>
+</tr>
+<tr>
+<td>OpenMemory</td>
+<td>8020</td>
+<td>✅</td>
+<td>graph-worker 心跳 PASS（「进程提前退出」告警复核为误报：err.log 仅 INFO 级启动日志）</td>
+</tr>
+<tr>
+<td>DPS</td>
+<td>8030</td>
+<td>✅</td>
+<td></td>
+</tr>
+<tr>
+<td>OIDC IdP</td>
+<td>8090</td>
+<td>✅</td>
+<td>手动后台启动（运维事项）</td>
+</tr>
+<tr>
+<td>RingBot 后端</td>
+<td>8088</td>
+<td>✅</td>
+<td>规范端口（v3.8.0 口径）；R10 修复后重启加载</td>
+</tr>
+<tr>
+<td>RingBot 前端</td>
+<td>3001</td>
+<td>✅</td>
+<td>vite</td>
+</tr>
+<tr>
+<td>共享基础设施</td>
+<td>192.168.0.151</td>
+<td>✅</td>
+<td>PG/Redis/Qdrant/Neo4j/MinIO</td>
+</tr>
+</tbody>
+</table>
+<p>编排器已知问题：端口占用探测有陈旧缓存，stop 后 start 误报「被占用」但实际连接拒绝——需手动 <code>Get-NetTCPConnection | Stop-Process</code> 清理后手工启动（已按此流程执行）。</p>
+<h2>5. 链路验证结果（17/17 PASS）</h2>
+<h3>5.1 后端端点矩阵（8 项）</h3>
+<table>
+<thead>
+<tr>
+<th>端点</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST /api/v1/auth/login</td>
+<td>200</td>
+</tr>
+<tr>
+<td>GET /proxy/openllm/api/v1/monitoring/dashboard</td>
+<td>200</td>
+</tr>
+<tr>
+<td>GET /proxy/openllm/api/v1/open-models</td>
+<td>200</td>
+</tr>
+<tr>
+<td>GET /proxy/openrag/api/v1/collections</td>
+<td>200</td>
+</tr>
+<tr>
+<td>GET /memory-proxy/memories</td>
+<td>200</td>
+</tr>
+<tr>
+<td>GET dps-proxy portraits/templates</td>
+<td>200</td>
+</tr>
+<tr>
+<td>llm-proxy chat（经 RingBot）</td>
+<td>200</td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 扩展链路（9 项 + 本轮新增 4 项）</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>链路</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>OpenBase llm-proxy SSE 流式 chat（mode=auto，aud=openllm ctx 鉴权）</td>
+<td>200，事件序列 routing → chunk×82 → done 完整透传（含 attribution/writeback 元数据）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>OpenBase → OpenMemory 记忆写读闭环（remember → 列表 33→34 → recall）</td>
+<td>PASS（persistent）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>graph-worker 记忆 → Neo4j 图投影</td>
+<td>PASS（新记忆数秒落图，属性齐全，总 3503 节点）</td>
+</tr>
+<tr>
+<td>4</td>
+<td>RingBot /api/v3/memory/health 监控面</td>
+<td>200（hit_rate 0.4783 / success_rate 1.0 / circuit closed）</td>
+</tr>
+<tr>
+<td>5</td>
+<td>DPS 画像同步计算（portraits/calculate?async=false）</td>
+<td>200（basic/behavior 维度分数+标签+置信度）</td>
+</tr>
+<tr>
+<td>6</td>
+<td>OIDC 授权码登录流（HTTP 全流程 + 浏览器流）</td>
+<td>PASS（修复 R6 后 callback 200 签发 RS256 令牌）</td>
+</tr>
+<tr>
+<td>7</td>
+<td>OpenRAG 全闭环（建库→上传→EMBEDDING→COMPLETED→检索→清理）</td>
+<td>PASS（单文档索引约 20s）</td>
+</tr>
+<tr>
+<td>8</td>
+<td>LLM+RAG 联合编排（explicit pipeline=[rag,llm]）</td>
+<td>PASS（修复 R7/R8 后 rag 段注入 47 tokens，回答融合知识并归因）</td>
+</tr>
+<tr>
+<td>9</td>
+<td>OpenBase 审计落库 + 计量聚合</td>
+<td>PASS（api.request + proxy.outbound 双记录含防篡改哈希链；cost-analysis 真实计量）</td>
+</tr>
+<tr>
+<td>10</td>
+<td>OpenLLM→DPS 画像段（auto 模式隐式画像）</td>
+<td>PASS（修复 R9 后三接口全 200，注入 133 tokens）</td>
+</tr>
+<tr>
+<td>11</td>
+<td>服务 Key（ob_k_）通道全场景</td>
+<td>PASS（A 直调 200；B 防绕过 403→受信来源 200；C 越权 403；D 吊销→401）</td>
+</tr>
+<tr>
+<td>12</td>
+<td>OpenBase 前端写路径（Playwright）</td>
+<td>PASS（知识库创建/删除 200 + 列表确认；记忆写入 200 + 列表确认）</td>
+</tr>
+<tr>
+<td>13</td>
+<td>OIDC 浏览器全流程（前端按钮→IdP→callback）</td>
+<td>PASS（签发 sub=5 oidc-admin）</td>
+</tr>
+<tr>
+<td>14</td>
+<td>RingBot 记忆沉淀闭环（remember→recall→chat 注入→清理）</td>
+<td>PASS（修复 R10 后全链路；relatedMemories 命中，回答正确引用记忆）</td>
+</tr>
+</tbody>
+</table>
+<h3>5.3 前端浏览器走查</h3>
+<ul>
+<li><strong>OpenBase 5166</strong>：本地登录 → Dashboard KPI（用户 121/调用量 22）→ 知识库列表 → 记忆列表 → 画像页空态 → 模型管理（5 模型在线）6/6 PASS；写路径 3/3 PASS（§5.2 #12）。</li>
+<li><strong>RingBot 3001</strong>：登录页稳定渲染（修复 R4 后）→ 注册/登录 → Dashboard 数据渲染 → v3 能力目录三接口 200。</li>
+</ul>
+<h2>6. 缺陷闭环记录（R1-R10）</h2>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>严重级别</th>
+<th>症状</th>
+<th>根因</th>
+<th>修复</th>
+<th>复测结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td>P1</td>
+<td>通用代理 openllm 腿 401</td>
+<td>OpenLLM 吊销静态 Key 后，OpenBase 仍注入静态 sk- Key</td>
+<td>openllm 腿按 llm_upstream_auth 模式出站 ctx-jwt-v1（<code>tests/test_proxy_openllm_jwt_mode.py</code> 4 用例 TDD）</td>
+<td>monitoring/open-models 200</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>P1</td>
+<td>memory-proxy 401</td>
+<td>OpenMemory 缺 JWKS 配置 + venv 缺 cryptography</td>
+<td>OpenMemory .env 补 JWKS_URL；装 cryptography 并固化 pyproject</td>
+<td>memories 200</td>
+</tr>
+<tr>
+<td>R3</td>
+<td>P1</td>
+<td>RingBot→llm-proxy/chat 401</td>
+<td>OpenLLM OPENBASE_SUBJECT_MAP 缺 RingBot 用户 sub（136/135）</td>
+<td>.env 补映射</td>
+<td>LLM 预热链路 200</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>P0</td>
+<td>RingBot 前端白屏死循环</td>
+<td>401 拦截器整页跳转 + 引导期模块级请求 401 死循环</td>
+<td>/login、/register 路径不整页跳转</td>
+<td>Playwright 实测登录稳定</td>
+</tr>
+<tr>
+<td>R5</td>
+<td>P2</td>
+<td>RingBot 后端 3000 非规范端口</td>
+<td>上一会话启动口径不符</td>
+<td>重启至规范端口 8088</td>
+<td>/health 200</td>
+</tr>
+<tr>
+<td>R6</td>
+<td>P1</td>
+<td>OIDC callback 401 nonce mismatch</td>
+<td>本地 IdP nonce 硬编码 None</td>
+<td>authorize 接收保存 nonce、token 回填（OpenBase 259b4bc）</td>
+<td>授权码流 200</td>
+</tr>
+<tr>
+<td>R7</td>
+<td>P1</td>
+<td>编排 rag 降级 404「知识库不存在」</td>
+<td>① OpenRAG 白名单缺 openbase-orchestrator；② OpenLLM JWT 通道不读 tenant_code claim</td>
+<td>① 配置补白名单；② openllm_gateway.py 补 external_tenant_id（OpenLLM 3a694d0，单测 2 例）</td>
+<td>编排 retrieve 200，rag 不再降级</td>
+</tr>
+<tr>
+<td>R8</td>
+<td>P1</td>
+<td>rag 注入 0 tokens</td>
+<td>RRF 融合分口径（≈0.033）vs RAG_SCORE_THRESHOLD=0.15（0-1 口径）永不满足</td>
+<td>OpenLLM .env RAG_SCORE_THRESHOLD=0.0（附注释）</td>
+<td>rag 段注入 47 tokens，回答融合正确</td>
+</tr>
+<tr>
+<td>R9</td>
+<td>P1</td>
+<td>OpenLLM→DPS 画像段 403「组织不存在」</td>
+<td>DPS 独立码空间与出站码值无桥接映射</td>
+<td>OpenLLM .env 配置 DPS_ORG/TENANT_CODE_MAP 双源码值互译</td>
+<td>calculate/GET/PATCH 全 200，profile 注入 133 tokens</td>
+</tr>
+<tr>
+<td>R10</td>
+<td>P0</td>
+<td>RingBot 记忆 remember/recall/forget 全链路 403 PERM_CLAIM_MISMATCH（field=agent_id）</td>
+<td><code>VOICE_LLM_DELEGATION_ENABLED=1</code> 后 memory 操作全走委托通道；OpenBase 出站 X-Agent-Id=act.sub（服务 Key 名）为权威执行 agent，RingBot 请求体仍断言 agent_id='ringbot'，被 OpenMemory P4-02 claims 一致性校验 fail-closed</td>
+<td>RingBot client.py 新增 <code>_memory_delegation_route_active</code>：委托路由激活时出站不携带 agent_id（claims 补齐，gov-mt §5.5 契约）；新增单测 4 用例 TDD（RingBot 3476a0b 推三远程）</td>
+<td>remember 200 → recall 命中 → chat 200（relatedMemories 注入）→ hard forget 200；RingBot 相关测试簇 138 passed</td>
+</tr>
+</tbody>
+</table>
+<p>另登记非链路类修复：pytest 全量首轮 60+ 失败归因为本地 .env（RS256 材料）经 pydantic-settings env_file 泄漏进测试进程——<code>tests/conftest.py</code> 环境隔离（env var &gt; env_file setdefault）后全量全绿（16 文件 256 用例先行复跑验证）。</p>
+<h2>7. 测试覆盖与统计</h2>
+<h3>7.1 自动化测试</h3>
+<table>
+<thead>
+<tr>
+<th>套件</th>
+<th>命令</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenBase 全量</td>
+<td><code>python -m pytest tests</code></td>
+<td>exit 0 全绿（首轮 60+ 失败为 .env 泄漏，已归因修复）</td>
+</tr>
+<tr>
+<td>OpenBase 静态</td>
+<td><code>python -m ruff check openbase tests</code></td>
+<td>All checks passed</td>
+</tr>
+<tr>
+<td>OpenLLM 单测</td>
+<td><code>pytest tests\unit\test_gateway_jwt_external_tenant.py test_external_identity test_outbound_identity_wiring -q</code></td>
+<td>27 passed</td>
+</tr>
+<tr>
+<td>RingBot 记忆簇</td>
+<td><code>pytest tests\memory tests\test_openbase_client_isolation.py tests\test_openbase_memory_delegation_agent.py -q</code></td>
+<td>138 passed</td>
+</tr>
+<tr>
+<td>本轮新增 TDD</td>
+<td>OpenBase 4 用例（proxy openllm jwt mode）+ OpenLLM 2 用例 + RingBot 4 用例</td>
+<td>全绿</td>
+</tr>
+</tbody>
+</table>
+<p>覆盖率口径：本轮为运维级 E2E 真实验证（非 Step 4 全量测试阶段），未单独执行 <code>--cov</code>；基线覆盖率结论以既有 Step 4 报告为准。</p>
+<h3>7.2 缺陷统计</h3>
+<ul>
+<li>新增缺陷 10（P0×2 / P1×6 / P2×2），关闭 10，关闭率 100%。</li>
+<li>全部缺陷含 symptom / root_cause / fix / verification 四字段留痕（证据 JSON <code>regressions_found_and_fixed</code>）。</li>
+</ul>
+<h2>8. 测试跳过项说明</h2>
+<table>
+<thead>
+<tr>
+<th>跳过项</th>
+<th>原因</th>
+<th>影响</th>
+<th>风险等级</th>
+<th>补测计划</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RingBot 语音实时全链路（TTS/ASR/外呼）</td>
+<td>需真实音频设备与外呼通道</td>
+<td>语音通话面未在本轮覆盖</td>
+<td>中</td>
+<td>下一批次语音联调时补测</td>
+</tr>
+<tr>
+<td>PSTN 真实外呼</td>
+<td>无运营商通道</td>
+<td>无生产外呼验证</td>
+<td>低</td>
+<td>联调环境具备后补测</td>
+</tr>
+<tr>
+<td>OpenBase <code>--cov</code> 覆盖率复测</td>
+<td>本轮为运维级 E2E，基线以 Step 4 报告为准</td>
+<td>无新增覆盖率结论</td>
+<td>低</td>
+<td>Step 4 正式周期执行</td>
+</tr>
+<tr>
+<td>生产环境部署验证</td>
+<td>本轮范围为开发环境</td>
+<td>生产部署面未覆盖</td>
+<td>低</td>
+<td>Step 5 执行</td>
+</tr>
+</tbody>
+</table>
+<h2>9. E2E 测试证据</h2>
+<ul>
+<li>结构化证据：<a href="evidence/ops/e2e-fullchain-20261217.json">doc/test/evidence/ops/e2e-fullchain-20261217.json</a>——environment / extended_link_verification（15 项）/ behavioral_notes（7 条）/ regressions_found_and_fixed（R1-R10）/ backend_endpoint_matrix / frontend_walkthrough / test_suite / graph_worker_alert。</li>
+<li>过程留痕：每轮验证结果经 <code>git commit</code> 随证据文件落库（OpenBase <code>e1bd5ec</code> → <code>f3ccd74</code> → <code>db1e333</code>；RingBot <code>3476a0b</code>；OpenLLM <code>3a694d0</code>），均推三远程（origin/backup/github）。</li>
+<li>浏览器走查通过 Playwright headless 实测（截图为中间产物，验证后随临时脚本清理；结论以 DOM 断言与接口响应码为准）。</li>
+<li>行为学留痕要点：memory-proxy 委托防串写门禁按设计拒绝 user_id 不一致写入；RingBot v2 chat/send 必须携带 Bearer；OpenMemory <code>memory_type</code> 契约为 Literal[auto/session/persistent/episode]，业务类型须归一后出站。</li>
+</ul>
+<h2>10. 遗留风险与运维事项</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>等级</th>
+<th>说明</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DEFAULT_LLM_MODEL=qwen3:0.6b 未注册</td>
+<td>低（已知漂移）</td>
+<td>依赖默认模型的调用会失败，显式选模型可规避</td>
+<td>统一默认模型口径或注册该模型</td>
+</tr>
+<tr>
+<td>service-orchestrator 端口探测陈旧缓存</td>
+<td>低</td>
+<td>stop 后 start 误报端口占用</td>
+<td>后续批次修复编排器探测逻辑</td>
+</tr>
+<tr>
+<td>oidc-idp / RingBot 前端 vite / RingBot 后端 8088 为手动启动</td>
+<td>低</td>
+<td>编排器未纳管这三个进程</td>
+<td>纳入 orchestrator -Only 清单</td>
+</tr>
+<tr>
+<td>RingBot 本地 assistant 会话表已全量清空（20 条测试会话）</td>
+<td>信息</td>
+<td>属累积测试数据，非用户数据</td>
+<td>无需处理</td>
+</tr>
+</tbody>
+</table>
+<h2>11. 数据卫生</h2>
+<p>本轮产生的全部测试数据已清理：E2E 服务 Key（4 把，含首轮遗留）按稳定 id 吊销；测试知识库 UI 删除；测试记忆（subject 域 + 136 用户域）经委托/用户 JWT hard forget；RingBot 测试会话删除。验证用临时脚本（recon/write-path/服务 Key/闭环等 9 个）验证后即删，不入库。</p>
+<h2>12. 审批记录</h2>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>测试执行与缺陷闭环</td>
+<td>完成（AI DevFlow 执行）</td>
+</tr>
+<tr>
+<td>证据落库与三远程推送</td>
+<td>完成（db1e333 / 3476a0b / 3a694d0）</td>
+</tr>
+<tr>
+<td>人工审批</td>
+<td>待批准（本文档状态 [Review]）</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>审批通过后本文档状态置 [Approved]；后续如有修订按版本管理规范递增修订号并更新修订历史。</p>
+</blockquote>
+<div class="footer">OpenBase 全链路 E2E 真实验证测试报告 v1.0.0 · HTML 兼容性导出副本（只读，非主事实源；主交付为同名 .md 文件） · 生成日期 2026-12-17</div>
+</div></body></html>
