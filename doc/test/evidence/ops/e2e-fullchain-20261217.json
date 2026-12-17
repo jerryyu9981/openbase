@@ -28,12 +28,13 @@
       {"link": "OpenRAG 全闭环（建库→上传→EMBEDDING→COMPLETED→检索 sources 命中→清理）", "result": "PASS（单文档索引约 20s，检索 answer+sources 完整）"},
       {"link": "LLM+RAG 联合编排（llm-proxy chat mode=explicit pipeline=[rag,llm]）", "result": "PASS（修复 R7/R8 后：executed=[rag,llm] degraded=[] rag 段注入 47 tokens，回答正确融合知识并归因来源）"},
       {"link": "OpenBase 审计落库（api.request + proxy.outbound 双记录）", "result": "PASS（audit_logs 含 prev_hash/entry_hash 防篡改链字段，时间戳与实测请求吻合）"},
-      {"link": "计量聚合（proxy/openllm/api/v1/billing/v2/cost-analysis）", "result": "200（total_prompt_tokens=90333 / completion=9463，按租户/日聚合真实计量）"}
+      {"link": "计量聚合（proxy/openllm/api/v1/billing/v2/cost-analysis）", "result": "200（total_prompt_tokens=90333 / completion=9463，按租户/日聚合真实计量）"},
+      {"link": "OpenLLM→DPS 画像段（auto 模式隐式画像：calculate/GET/PATCH portrait）", "result": "PASS（修复 R9 后三接口全 200，profile 段注入 133 tokens，回答正确引用画像偏好标签；startup 自检码值映射告警消除）"}
     ],
     "behavioral_notes": [
       "memory-proxy remember 的 user_id 与身份 claims 不一致 → PERM_CLAIM_MISMATCH（委托防串写门禁按设计工作）",
       "RingBot LLM 预热窗口 10s（VOICE_LLM_WARMUP_TIMEOUT_SECONDS）小于 deepseek-v4-flash 首响 → 预热记失败属性能项，链路本身 200（OpenLLM 侧完成生成返回 200）",
-      "OpenLLM→DPS 画像段 403「组织不存在」：DPS_ORG_CODE_MAP/DPS_TENANT_CODE_MAP 未配置（启动自检已知漂移），画像段组件级降级不阻断主流程，属跨仓码值桥接待办",
+      "OpenLLM→DPS 画像段 403 已修复（R9，见 regressions_found_and_fixed）；剩余已知漂移仅 DEFAULT_LLM_MODEL=qwen3:0.6b 未注册（可用 qwen2.5:0.5b 等替代，依赖默认模型的调用需显式选择模型）",
       "通用代理 openllm 腿转发需带上游完整路径前缀（/api/v1/...），SLOW_PATH_HINTS 中 billing/v2 由此路径抵达"
     ]
   },
@@ -94,6 +95,13 @@
       "root_cause": "分数口径错配：OpenRAG 检索分为 RRF 倒数排序融合分（1/(k+rank)，k=60，双通道第一≈2/61≈0.033），OpenLLM RAG_SCORE_THRESHOLD=0.15 按 0-1 相似度口径设计 → 阈值永不满足 → 检索条目被本地过滤",
       "fix": "OpenLLM backend/.env RAG_SCORE_THRESHOLD=0.0（关闭本地分数过滤，相关性由 top_k 排序与 rerank 承接；.env 不入库）",
       "verification": "修复后 LLM+RAG 联合编排：executed=[rag,llm] degraded=[] rag 段注入 47 tokens，回答正确融合知识（北斗灯塔 L-2026-1217 位于青鸟驿站）并归因来源"
+    },
+    {
+      "id": "R9",
+      "symptom": "OpenLLM→DPS 画像段 403「组织不存在」（calculate/GET/PATCH portrait 全 403，画像段组件级降级）",
+      "root_cause": "DPS 独立码空间（platform.organization/tenant：dps-org-001/dps-tenant-001）与 OpenLLM 出站码空间无桥接——出站 X-Org-ID 有两个源码值：ctx 令牌 tenant-1 与 OpenLLM 缺省隔离域 uuid 11111111-…（org_alias 缺省，dps_code_map_miss 留痕），均未配置 DPS_ORG_CODE_MAP/DPS_TENANT_CODE_MAP 映射",
+      "fix": "OpenLLM backend/.env 配置双源码值互译映射（两映射键集合一致，startup_alignment 校验通过）：{tenant-1, 11111111-…} → dps-org-001/dps-tenant-001（.env 不入库）",
+      "verification": "重启后 portrait calculate/GET/PATCH 全 200，profile 段注入 133 tokens，回答正确引用画像偏好标签（RingBot 外呼）；startup 自检漂移 2→1 项"
     }
   ],
   "backend_endpoint_matrix": {
