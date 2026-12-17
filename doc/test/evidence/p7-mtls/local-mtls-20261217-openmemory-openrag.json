@@ -1,0 +1,57 @@
+{
+  "test_id": "P7-01-LOCAL-MTLS-20261217-EXT",
+  "executed_at": "2026-12-17T13:22:42+08:00",
+  "operator": "AI 编码助手（用户要求的 OpenMemory/OpenRAG 扩展联调）",
+  "environment": {
+    "mode": "本机联调（同机隔离端口，扩展轮次）",
+    "openmemory": {
+      "url": "https://127.0.0.1:8446",
+      "client_cert_required": true,
+      "ssl_cert_reqs": 2,
+      "note": "OPENMEMORY_SERVER_API_KEY 已配置（P0-1 门禁）"
+    },
+    "openrag": {
+      "url": "https://127.0.0.1:8447",
+      "client_cert_required": true,
+      "ssl_cert_reqs": 2,
+      "note": "OPENRAG_API_SERVICE_API_KEY 已配置（P0-1 门禁）；DB=共享 PG 192.168.0.151:5432/nuct"
+    },
+    "ca": "OpenBase Internal CA（与主轮次同一材料）",
+    "client_cert": "openbase-client (EKU clientAuth)"
+  },
+  "checks": [
+    {
+      "name": "P10_openmemory_mtls_handshake",
+      "status": "PASS",
+      "detail": "GET /health -> 200"
+    },
+    {
+      "name": "P11_openmemory_no_client_cert_rejected",
+      "status": "PASS",
+      "detail": "预期拒绝，实际: RemoteProtocolError"
+    },
+    {
+      "name": "P12_openrag_mtls_handshake",
+      "status": "PASS",
+      "detail": "GET /health -> 200"
+    },
+    {
+      "name": "P13_openrag_no_client_cert_rejected",
+      "status": "PASS",
+      "detail": "预期拒绝，实际: RemoteProtocolError"
+    },
+    {
+      "name": "P14_openbase_upstream_tls_to_openmemory",
+      "status": "PASS",
+      "detail": "P_OK https://127.0.0.1:8446/health/liveness 200 verify_injected"
+    },
+    {
+      "name": "P15_openbase_upstream_tls_to_openrag",
+      "status": "PASS",
+      "detail": "P_OK https://127.0.0.1:8447/health 200 verify_injected"
+    }
+  ],
+  "passed": 6,
+  "failed": 0,
+  "run_id": "2ad7d88c-6ba6-4ff3-83a0-1074c60dcbfd"
+}

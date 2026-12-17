@@ -5,19 +5,20 @@
 | 项目 | 内容 |
 |---|---|
 | 文档编号 | OB-DES-INTER-MTLS-001 |
-| 文档版本 | v1.2.0 |
+| 文档版本 | v1.2.1 |
 | 状态 | [Review] 待架构、安全负责人评审 |
 | 适用阶段 | Step 3 开发（P7-01 交付物：证书与策略） |
 | 编制 | AI（开发会话） |
 | 评审 | 架构负责人、安全负责人（待签） |
 | 创建日期 | 2026-12-16 |
 | 最后更新 | 2026-12-17 |
-| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.7](./OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook](../operation/OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.2.0](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.2.0.md) |
+| 关联文档 | [OpenBase-跨系统多租户迭代计划 v1.1.7](./OpenBase-跨系统多租户迭代计划-v1.1.7.md)（§5.8 P7-01）、[OpenBase-密钥轮换Runbook](../operation/OpenBase-密钥轮换Runbook-v1.1.0.md)、[OpenBase-P0缺口与P7生产化待办清单 v1.2.1](../planning/OpenBase-P0缺口与P7生产化待办清单-v1.2.1.md) |
 
 ### 修订历史
 
 | 版本 | 日期 | 修改人 | 修改摘要 |
 |---|---|---|---|
+| v1.2.1 | 2026-12-17 | AI | 附录 B 扩展轮次：OpenMemory (8446) / OpenRAG (8447) mTLS 服务端加入实测（6/6 PASS，含 S1/S3 调用方真代码路径），证据 local-mtls-20261217-openmemory-openrag.json——至此**六系统中五服务端（OpenBase/OpenLLM/DPS/OpenMemory/OpenRAG）本机 TLS/mTLS 全部实测通过**（RingBot 服务端为浏览器路径 S11，部署复核项） |
 | v1.2.0 | 2026-12-17 | AI | 本机联调实测通过（9/9 PASS，证据 doc/test/evidence/p7-mtls/local-mtls-20261217.json）：TLS/mTLS 服务端 ×3 + 调用方 verify 真实握手 + enforce fail-fast 门禁验证；待办清单 ④⑤ 本机段闭环，生产灰度另行登记 |
 | v1.1.0 | 2026-12-17 | AI | 调用方全量接入批次：RingBot v3.10.0 / DPS v2.23.0 / OpenLLM v2.20.0（JWKS 拉取）客户端 verify 接入（TDD 9+9+7 用例）；附录 A 六系统调用面矩阵完整版（S1~S12，含 OpenRAG 适配器未接线登记与排除项口径） |
 | v1.0.0 | 2026-12-16 | AI | 首版：P7-01 方案 A（应用层 mTLS + fail-closed 开关 + DB TLS 仅预留）设计、证书签发交付、明文面清单与收敛状态、验收证据 |
@@ -205,3 +206,19 @@ uvicorn xxx:app --host 0.0.0.0 --port 8020 \
 | P9 | enforce + 全 https 上游 → Settings 构建通过 | PASS |
 
 **残余口径**：本实测覆盖本机段（服务端 TLS 启动参数 + 调用方 verify + enforce 门禁语义）；生产灰度（容器部署 uvicorn/docker-compose 参数落地 + `OPENBASE_INTER_MTLS_ENFORCED=true` 正式放行 + 矩阵逐行关闭核验）仍为部署阶段事项，P7-01 完全退出以生产灰度记录为准。
+
+### B.1 扩展轮次（v1.2.1，OpenMemory / OpenRAG，6/6 PASS）
+
+**环境**（同前一轮次同 CA/客户端证书材料；OpenMemory 8446、OpenRAG 8447，均 `--ssl-cert-reqs 2` 强制客户端证书）：
+- OpenMemory：`OPENMEMORY_SERVER_API_KEY` 已配置（P0-1 门禁）；DB 降级模式（/health readiness 503 为依赖降级，/health/liveness 200 正常）
+- OpenRAG：`OPENRAG_API_SERVICE_API_KEY` 已配置（P0-1 门禁）；DB=共享 PG 192.168.0.151:5432/nuct；Qdrant 降级（本地无实例，不影响 TLS 验证）
+- 证据：[local-mtls-20261217-openmemory-openrag.json](../test/evidence/p7-mtls/local-mtls-20261217-openmemory-openrag.json)
+
+| 编号 | 验证内容 | 结果 |
+|---|---|---|
+| P10 | OpenMemory mTLS 握手（客户端证书 → /health/liveness 200） | PASS |
+| P11 | OpenMemory 无客户端证书 → TLS 层拒绝 | PASS |
+| P12 | OpenRAG mTLS 握手（客户端证书 → /health 200） | PASS |
+| P13 | OpenRAG 无客户端证书 → TLS 层拒绝 | PASS |
+| P14 | **S1 调用方真代码路径**：OpenBase `upstream_client_kwargs` → OpenMemory https 200 | PASS verify_injected |
+| P15 | **S3 调用方真代码路径**：OpenBase `upstream_client_kwargs` → OpenRAG https 200 | PASS verify_injected |
