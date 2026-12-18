@@ -13,6 +13,7 @@ iss/aud claim），验签算法白名单 ``{RS256, jwt_algorithm}``；RS256 以�
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any
 
 from jose import JWTError, jwt
@@ -246,6 +247,30 @@ def create_refresh_token(
     return _encode(claims)
 
 
+def username_agent_claim(username: str) -> dict[str, str]:
+    """AUTH-MAP-01（ENV-380-02）：username↔agent_id 授权映射 → agent_id claim 注入块.
+
+    ``settings.auth_username_agent_map``（JSON：``{"<username>": "<agent_id>"}``）
+    命中的用户，登录/刷新签发的 access + refresh claims 均注入 ``agent_id``；
+    OpenBase proxy 出站身份面据此装配 ``X-Agent-Id``（OpenMemory IdentityGate
+    agent principal 裁决的事实源）。未配置 / 未命中 / JSON 非法 / 值非字符串
+    → 空 dict，签发行为零变化。
+    """
+    raw = (get_settings().auth_username_agent_map or "").strip()
+    if not raw or not username:
+        return {}
+    try:
+        mapping = json.loads(raw)
+    except ValueError:
+        return {}
+    if not isinstance(mapping, dict):
+        return {}
+    agent_id = mapping.get(username)
+    if not isinstance(agent_id, str) or not agent_id.strip():
+        return {}
+    return {"agent_id": agent_id.strip()}
+
+
 def issue_token_pair(
     *,
     subject: str,
@@ -285,6 +310,9 @@ def issue_token_pair(
     claims_extra: dict[str, Any] = {"org_id": org_value, "role": role}
     if extra:
         claims_extra.update(extra)
+    # AUTH-MAP-01（ENV-380-02）：统一签发器按 username 映射注入 agent_id claim，
+    # login/refresh/OIDC/委托全路径一致（出站 X-Agent-Id 事实源）。
+    claims_extra.update(username_agent_claim(username))
     if delegated:
         claims_extra["on_behalf_of"] = delegated
 
@@ -297,6 +325,14 @@ def issue_token_pair(
         tenant_code=tenant_code,
         extra=claims_extra,
     )
+    # AUTH-MAP-01（ENV-380-02）：refresh 继承 agent_id claim（fidelity 闭环：
+    # RingBot 以 refresh 刷新出的 access 必须同样携带 agent_id，否则出站
+    # X-Agent-Id 断档）；org_id/role 不追加，保持既有 refresh claims 形态。
+    refresh_extra: dict[str, Any] = {}
+    if "agent_id" in claims_extra:
+        refresh_extra["agent_id"] = claims_extra["agent_id"]
+    if delegated:
+        refresh_extra["on_behalf_of"] = delegated
     refresh = create_refresh_token(
         subject,
         tenant_id,
@@ -305,7 +341,7 @@ def issue_token_pair(
         token_version=token_version,
         tenant_code=tenant_code,
         role=role,
-        extra={"on_behalf_of": delegated} if delegated else None,
+        extra=refresh_extra or None,
     )
     return access, refresh
 
