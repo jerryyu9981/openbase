@@ -123,10 +123,34 @@
     "F9: 本地 ollama(11434) 未运行 -> VOICE_LLM_FALLBACK_MODEL=qwen2.5:0.5b 空流恒现, fallback 链失效（环境项）",
     "F10: OpenBase(8000)/OpenLLM(8001) 服务日志在 12-17 15:59Z/11:48Z 后停写（stdout 断流, 进程存活响应正常）——运维项: 日志句柄需巡检"
   ],
+  "followup_investigation_v1_4_1": {
+    "f9_correction": {
+      "original_claim": "本地 ollama(11434) 未运行 → qwen2.5:0.5b fallback 空流恒现",
+      "corrected": "误判。OpenLLM 的 ollama 指向 192.168.0.4:11434（局域网 FS 主机），与本机 11434 无关；本机 ollama 仅装 llama3.2:1b/qwen3:0.6b（无 qwen2.5:0.5b）且不参与链路。复验：用户通道（ringbot-memory JWT）下 model=qwen2.5:0.5b 经 llm-proxy 流式正常（34 deltas，routing=openai/sel=qwen2.5:0.5b）——RB a7c993f 修复后 fallback 链 attempt2 已可用。附带发现：model=None → llm-proxy 默认管道 error 4003「必填参数缺失 query」，RingBot payload.model 恒非空（config.model 兜底）不触发，但需防 OPENBASE_MODEL 被清空的配置回归。",
+      "action": "本机 ollama 已停止（与链路无关，GPU 发现崩溃循环 + 主机内存压力）；报告 §10 F9 状态改为已澄清"
+    },
+    "f8_progress": {
+      "root_cause_chain": [
+        "第一层（已修复）：OpenLLM 运行实例未配置 OPENBASE_JWKS_URL/OPENBASE_JWT_AUDIENCE → ctx-jwt-v1 验签不可用 → 401；已补 backend/.env（JWKS=http://127.0.0.1:8000/.well-known/jwks.json, aud=openllm, kid=ob-ctx-2026b 匹配）并重启复验",
+        "第二层（复验发现）：JWKS 拉取 200 + 验签通过后，仍 401「OpenBase 令牌主体未映射到本地用户」→ sub=动态来电主体不在 OPENBASE_SUBJECT_MAP；已补 OPENBASE_TRUST_LOCAL_SUBJECT=true（同身份库口径）",
+        "第三层（本轮边界）：复验仍 401 且无 openbase_jwt 层警告 → 失败点沉入 IdentityGate/EdgeRouter 鉴权集成层（JWTHandler 撤销列表 1298 条路径），需 OpenLLM 批次按其 TDD/文档规范专项收口"
+      ],
+      "ringbot_side": "保持用户通道运行口径（a7c993f 规避逻辑，流式/记忆写回已达标）；ctx-jwt 通道恢复后可择机回归委托透传"
+    },
+    "f6_assessment": {
+      "mechanism": "voice_runtime._run_loop 状态机 listening→thinking→speaking；VOICE_BARGEIN_ENABLED=False（默认，AEC 首句回声抑制不足）时 speaking 状态音频帧不进入分句器 → 回复播放期间到达的用户语音被丢弃（实测 speech2 撞入 turn1 回复播放窗口，无任何转写日志）",
+      "options": [
+        "①低风险口径：speaking 期间继续累积 segmenter（不做打断），回复播完有完整句则缓冲续跑；需同步 VAD 门限防回声污染",
+        "②环境口径：修复 AEC 后开启 VOICE_BARGEIN_ENABLED，天然消除半双工窗口",
+        "③测试口径：时间线语音与 AI 回复播放错峰（本轮 speech2 撞窗属测试音设计）"
+      ],
+      "ivr_hybrid_unaffected_reason": "IVR 引擎播报与 ASR 轮次由 ivr 会话状态机管理，轮次间隔明确；ai_free 自由对话引擎为半双工假设"
+    }
+  },
   "cleanup": {
     "dialplan": "每轮 finally 幂等还原 + reloadxml（round 脚本自动执行, 3 轮 PASS dialplan_restored）",
-    "fs_audio": "待清理 D:/FreeSWITCH/sounds/rb_timeline.wav（见报告 §11 执行记录）",
-    "test_data": "aie2e 号码池行 + route-d59929cd0800 路由 + IVR-6afe1a7fac5b 流程待清理（见报告 §11 执行记录）",
-    "scripts": "临时脚本位于 %TEMP%/rbe2e（workspace 外）, walk1-w4/round_ivr/round_aifree/diag1-17/e2e_common"
+    "fs_audio": "已删除（cleanup 脚本探针确认 True）",
+    "test_data": "已清理并复验 0 残留：route-d59929cd0800 路由删除、aie2e 号码池行删除、IVR-6afe1a7fac5b 流程 disable+delete",
+    "scripts": "临时脚本位于 %TEMP%/rbe2e（workspace 外）, walk1-w4/round_ivr/round_aifree/diag1-17/f8-f9 验证脚本/e2e_common"
   }
 }
