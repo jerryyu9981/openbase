@@ -147,6 +147,32 @@
       "ivr_hybrid_unaffected_reason": "IVR 引擎播报与 ASR 轮次由 ivr 会话状态机管理，轮次间隔明确；ai_free 自由对话引擎为半双工假设"
     }
   },
+  "f8_full_closure_v1_4_2": {
+    "layer3_fix": {
+      "repo_commit": "OpenLLM 8ce8a3a（feature/s4-identity-channel-b，已推三远程）",
+      "root_cause": "get_gateway_identity JWT 通道强制 UUID(sub) 并查本地 User 行 → ctx-jwt 外部主体（电话号码）ValueError → None → 401 1001",
+      "fix": "auth_source=openbase → 不加载本地 User 行，构造外部主体身份（user=None/auth_method=openbase_jwt/external_user_id/external_tenant_id）；M2 隔离 tenant_code 优先 external_tenant_id；billing org=None → Quota 无记录 fail-open（D17 默认）；本地 HS256 行为零变化",
+      "tdd": "test_gateway_openbase_external_subject.py 2 例（RED→GREEN）；相关簇 15 passed（含既有 ctx-jwt 12 例）；lint 零新增",
+      "direct_verify": "ctx-jwt 直调 /openllm/v1/chat/stream → 200（40 deltas，routing=openai/sel=deepseek-v4-flash）"
+    },
+    "ringbot_delegation_restore": {
+      "repo_commit": "RingBot c91400a（feature/v3.8.0-multitenant-candidates，已推三远程）",
+      "change": "respond_stream 恢复向 LLM 流式透传委托主体（撤销 a7c993f 规避）；测试反转为断言 subject 透传；相关簇 67 passed，lint 基线一致（70/14）"
+    },
+    "real_call_verify": {
+      "call_session": "call-b6c581781891（inbound ai_free ended completed turn_count=2）",
+      "delegation_evidence": ["委托令牌申请成功 aud=openbase-llm-proxy jti=d-ea7e3eccf18a442b", "四路委托（llm/memory×2/rag/dps）+ 委托预取完成", "记忆预取 hits=7 / 画像预取 chars=11", "RAG retrieve SUCCESS 625ms", "提前识别命中 wait_ms=172"],
+      "metrics": {
+        "first_token_latency_ms": 261,
+        "perceived_latency_sec": 0.956,
+        "chat_stream": "SUCCESS deepseek-v4-flash latency_ms=1059（委托通道，无空流无重试）",
+        "stream_playback": "流式回复开始出声 turn=1 guard_ms=1500",
+        "memory_writeback": "语音记忆写入完成 scope=presales retention_days=180"
+      },
+      "comparison": "委托通道（261ms/0.956s）较用户通道（1650ms/2.345s）TTFT 显著优化——ctx-jwt 免去了用户 JWT 刷新链路；感知延时首次进入 ≲1s 线"
+    },
+    "conclusion": "F8 三层根因全部收口：OpenLLM 8ce8a3a + RingBot c91400a + OpenBase .env（JWKS/aud/TRUST 三项，不入库留痕于 v1.4.1 修订历史）。ctx-jwt 委托通道端到端 200（直调 + 真实 PSTN 呼入双验证）"
+  },
   "cleanup": {
     "dialplan": "每轮 finally 幂等还原 + reloadxml（round 脚本自动执行, 3 轮 PASS dialplan_restored）",
     "fs_audio": "已删除（cleanup 脚本探针确认 True）",
