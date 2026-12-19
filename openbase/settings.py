@@ -505,6 +505,10 @@ class Settings(BaseSettings):
     #   由 `validate_production_login_tenant_policy` 在应用装配期做启动门禁。
     default_tenant_code: str = ""
     require_tenant_on_login: bool = False
+    # AUTH-MAP-01（ENV-380-02）：username↔agent_id 授权映射（JSON 字符串）。
+    # 命中的用户在登录/刷新签发时向 access+refresh claims 注入 agent_id，
+    # 供 OpenBase proxy 出站装配 X-Agent-Id（OpenMemory agent principal 事实源）。
+    auth_username_agent_map: str = ""
 
     # ---- 入口租户守卫（R5 §7.7，2026-11-12） ----
     # off：不校验；shadow：缺失计数 + WARN 放行；enforce：缺失 → 403 AUTH_FORBIDDEN

@@ -43,6 +43,8 @@ def _jwt_settings(**overrides):
         "jwt_rsa_private_key_path": "",
         "jwt_signing_kid": "",
         "jwt_algorithm": "HS256",
+        # AUTH-MAP-01：username↔agent_id 授权映射（jwt.py 签发链读取）
+        "auth_username_agent_map": "",
     }
     defaults.update(overrides)
     return SimpleNamespace(**defaults)
