@@ -129,11 +129,15 @@ def _downstream_user_token(user: dict) -> str | None:
     ).strip() or None
     from openbase.modules.auth.jwt import create_access_token
 
+    # 跨仓遗留问题②：delegated_subject claim 供上游 OpenMemory 网关验签后
+    # 对列表端点强制主体作用域收窄（防委托通道经 owner="" 无主行集合
+    # 读到全租户任意主体条目）；已验签 claim，普通用户令牌不可伪造。
     return create_access_token(
         subject,
         tenant_id=tenant_code,
         tenant_code=tenant_code,
         subject_type="user",
+        extra={"delegated_subject": subject},
         ttl_seconds=60,
     )
 
