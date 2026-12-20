@@ -1,0 +1,249 @@
+# OpenBase 基础设施服务数据过滤实施方案核定报告
+
+| 文档元信息 | 值 |
+|---|---|
+| 文档编号 | OB-AUD-ASSESS-FILTER-IMPL-V380-DOC-v1.0.0 |
+| 文档版本 | v1.1.4 |
+| 文档状态 | [Draft]（待人工批准后按序实施） |
+| 适用环境 | 联调环境（OpenBase / OpenMemory / OpenLLM / OpenRAG / DPS / RingBot） |
+| 作者 | AD-OpenBase-Dev（汇总核定） |
+| 面向读者 | 各系统负责人、架构师、审计师 |
+| 来源 | 《OpenBase-基础设施服务数据过滤核查评估报告》v1.1.1 的后续处置；六系统完整探查（2026-12-20） |
+| 目的 | 核定各系统数据过滤的具体实施方案，支撑「依次逐个系统完善」的推进节奏 |
+
+## 修订历史
+
+| 版本 | 日期 | 修订说明 | 作者 |
+|---|---|---|---|
+| v1.0.0 | 2026-12-20 | 初稿：五系统（OpenBase/OpenMemory/OpenLLM/DPS/RingBot）完整探查核定——分系统数据面矩阵、四项新发现缺口（GAP-6~9）、逐系统实施方案与总推进路线 | AD-OpenBase-Dev |
+| v1.1.0 | 2026-12-20 | 补入 OpenRAG 完整探查（§3.2）：七项数据面逐面核对，新增缺口 GAP-10~14（查询端点缺 agent 校验 / agent 维默认观察段 / chunks·query_logs·governance 表缺维 / 评测与多模态路由无租户过滤 / 向量检索层无域谓词）；总推进路线调整为六系统六步 | AD-OpenBase-Dev |
+| v1.1.1 | 2026-12-20 | 记录实施序 ① OpenLLM 完成（§3.1 实施记录 + §6 台账）：GAP-1/6 TDD 落地（12 passed），会话面四方法补租户/归属谓词 + 路由层接线；全量回归 4624 passed，4 项既有 DPS 码映射失败与本项无关（已核为既有基线） | AD-OpenBase-Dev |
+| v1.1.2 | 2026-12-20 | 记录实施序 ② OpenRAG 第一步 RAG-1 完成（§3.2 实施记录 + §6 台账）：GAP-10 TDD 落地（RED 2 failed 实证跨 agent 泄露 → GREEN 5 passed），query/stream/retrieve 三端点经 read_agent_filter 注入 agent 谓词，零迁移；全量回归 2991 passed / 39 failed 经 stash 基线对照逐类核实均为既有基线（Qdrant 客户端兼容 11 / metrics mock 23 / 缺依赖 2 / env 渗入 2 / mock 隔离 1） | AD-OpenBase-Dev |
+| v1.1.3 | 2026-12-20 | 记录实施序 ② OpenRAG 第二步 RAG-2 完成（§3.2 实施记录 + §6 台账）：GAP-10 索引面闭环——build_index 集合预校验 + 枚举 agent 谓词（TDD RED 2 failed → GREEN 3 passed）；顺手修复 list_documents 元组解包既有生产 bug（两 store 统一签名）；全量 2994 passed / 39 failed 与基线逐条一致零新增 | AD-OpenBase-Dev |
+| v1.1.4 | 2026-12-20 | 记录实施序 ② OpenRAG 第三步 RAG-3 完成（§3.2 实施记录 + §6 台账）：存量归属盘点（只读探查 PG 共享库 nuct + SQLite 残留副本）——collections/documents/chunks 均 0 行、query_logs 1 行、governance 36/108 行缺 agent 列；**可回填清单为空**，RAG-4 切强制段前置天然满足；SQLite 文件为空库残留不承载存量 | AD-OpenBase-Dev |
+
+---
+
+## 1. 核定方法与范围
+
+- **范围**：OpenBase（网关+代理）、OpenMemory（记忆）、OpenLLM（LLM 管理）、**OpenRAG（知识库/RAG）**、DPS（独立画像系统）、RingBot（智能体应用/消费方）六系统全部本地持久化数据面；
+- **方法**：各系统并行只读代码探查（模型层字段 → 查询谓词 → 身份来源链），与评估报告 v1.1.1 缺口基线对照，核定逐系统实施方案；
+- **隔离键基准**：三层归属模型（评估报告 v1.1.1 §5）——内容数据 (tenant, subject)、知识资产 (tenant, agent)、配置/运营数据 (tenant)。
+
+## 2. 核定结论总览
+
+| 系统 | 基线状态（v1.1.1） | 本次核定发现 | 实施序 |
+|---|---|---|---|
+| OpenBase | GAP-3 DPS 候选租户单维；出站头贯通 | 委托 subject 一致性校验已存在（memory_proxy L359-423，优于基线认知）；X-Subject-ID 复合值源头确认 | ⑥ 收尾复核 |
+| OpenMemory | GAP-5 主键漂移；约定书+预检已产出 | 复合值落库源头链确认（OpenBase X-Subject-ID → 上游消费落 owner） | ④ 迁移执行 |
+| OpenLLM | GAP-1 会话面缺口 | **GAP-6**：`delete_conversation` 同样按 id 直查无归属校验（L140-160） | ① **已实施（v1.1.1）** |
+| **OpenRAG** | 双列双索引齐备；agent 两段开关 | **GAP-10** 查询/检索端点仅校验租户不校验 agent；**GAP-11** agent 维默认观察段且 chunks 等表缺 agent 列；**GAP-12** query_logs 无租户列、governance 无 agent 列；**GAP-13** 评测/多模态/引用等路由无租户过滤；**GAP-14** 向量检索层无域谓词（仅靠集合前置校验） | ② 紧随实施 |
+| DPS | （首轮未单列） | **GAP-7**：租户过滤为**可选**（有上下文才追加谓词，`enforce_tenant_scope` 开关）；任务面靠客户端自报 `x_tenant_id` | ⑤ 强制化 |
+| RingBot | CLR-380-05 遗留；persons 链完备 | **GAP-8**：`personas` 列表裸查；**GAP-9**：personas 族未接入越权裁决 | ③ 随后实施 |
+
+## 3. 分系统实施方案核定
+
+### 3.1 OpenLLM（实施序 ①：GAP-1/6，成本最低）
+
+**数据面矩阵**：会话表 `Conversation`（tenant_id+user_id 双列 + `ix_conversations_tenant_user` 索引已建）；chat/completions 按 org/team 齐备；`resolve_tenant_request_scope`（`identity/namespace.py` L233-347）为租户隔离事实源；`request.state.user.tenant_id`（auth_service L398-404）为可用身份来源。
+
+| # | 改动点 | 内容 |
+|---|---|---|
+| OLLM-1 | `services/conversation_service.py` `list_conversations`（L87-116） | 签名增 `tenant_id`，谓词补 `Conversation.tenant_id == tenant_id`（零迁移） |
+| OLLM-2 | 同上 `archive_conversation`（L118-138） | 签名带 `(conversation_id, tenant_id, user_id)`，三键过滤，不匹配 → False/404 |
+| OLLM-3 | 同上 `delete_conversation`（L140-160） | 同 OLLM-2（GAP-6） |
+| OLLM-4 | 同上 `get_conversation` | 补 tenant_id，与 user_id 双谓词对齐 |
+| OLLM-5 | `api/conversations.py`（L55-75 / L141-169） | 路由层从 `request.state.user.tenant_id` 取值传 service，不透传请求参数 |
+| OLLM-6 | TDD | 跨租户列表不可见 / 跨用户归档删除 404 / 同租户正常 |
+
+**验收**：GAP-1/6 断言全绿 + 全量回归 0 failed；无迁移。
+
+**实施记录（v1.1.1，已完成）**：
+
+| 项 | 落地内容 |
+|---|---|
+| OLLM-1 | `list_conversations` 增 `tenant_id` 形参 + `Conversation.tenant_id` 谓词（缺省不校验，兼容既有调用方） |
+| OLLM-2 | `archive_conversation(conversation_id, tenant_id, user_id)` 经 `_get_owned_conversation` 归属校验，不匹配返回 False 且状态不变 |
+| OLLM-3（GAP-6） | `delete_conversation` 同 OLLM-2（软删除归属校验） |
+| OLLM-4 | `get_conversation` 增 `tenant_id` 谓词，与 `user_id` 双谓词 |
+| OLLM-5 | `api/conversations.py` 六处接线：列表/详情/删除/归档/发消息/消息历史/上下文统计统一以 `current_user.organization_id` 作租户（取自认证主体，不透传请求参数） |
+| OLLM-6 | 新增 `tests/unit/test_conversation_tenant_scope.py` 12 用例（服务层 8 + API 层 4，含租户漂移行构造） |
+| 测试证据 | 新用例 **12 passed**；会话相关四文件回归 **49 passed**；全量 **4624 passed / 55 skipped**（4 项失败为既有 DPS 租户码映射用例 `test_dps_code_map` ×1 与 `test_outbound_identity_wiring` ×3，与本项改动无调用关系，属既有基线，另行立项） |
+| lint | 改动文件 ruff 无新增告警（仅存量 UP/I001 风格项，基线对比一致） |
+| 迁移 | 无（`ix_conversations_tenant_user` 复合索引已存在） |
+
+### 3.2 OpenRAG（实施序 ②：GAP-10~14，两段式）
+
+**数据面矩阵**（逐面核对）：
+
+| 数据面 | 租户维 | agent 维 | 证据 | 状态 |
+|---|---|---|---|---|
+| collections | ✅ `tenant_code` | ✅ `agent_id` + `idx_collections_tenant_agent` | `storage/sqlite.py` L183-205；`api/routes/collections.py` L224/263/302/411/459 `read_agent_filter` | 双维齐备（受段位约束） |
+| documents | ✅ | ✅ | `storage/sqlite.py` L207-231；`api/routes/documents.py` L414/459/502/551/607/650/696 | 双维齐备（受段位约束） |
+| chunks | ✅ `tenant_code` | ❌ **无 agent_id 列** | `storage/sqlite.py` L233-255（仅 `idx_chunks_tenant`） | 租户单维 |
+| query_logs | ❌ **无 tenant_code 列** | ❌ 无 | `storage/sqlite.py` L257-273（仅 created 索引；全库检索确认无租户列） | **无维** |
+| governance_lifecycle | ✅ | ❌ 无 agent | `storage/sqlite.py` L275-287 | 租户单维 |
+| governance_transition | ✅ | ❌ 无 agent | `storage/sqlite.py` L289-303 | 租户单维 |
+| 查询/检索端点 | ✅ 仅集合校验 | ❌ **不校验 agent** | `api/routes/query.py` L23-47、L40 `get_collection(collection_id, tenant_code=...)` 未传 agent | **GAP-10** |
+| 索引任务端点 | ✅ | ❌ 未传 agent | `api/routes/index.py` L37-49（tenant_code 已带，agent 缺） | 租户单维 |
+| 评测数据集 | ❌ **无租户过滤** | ❌ | `api/routes/datasets.py` L57-211（全端点无 tenant/agent） | **GAP-13** |
+| 多模态检索 | ❌ **无租户过滤** | ❌ | `api/routes/multimodal.py` L169-496（search_by_image/table/video/audio 无域校验） | **GAP-13** |
+| 向量检索层 | ❌ filter 无域键 | ❌ | `storage/qdrant.py` L678-729 `_build_filter` 仅按调用方 condition；`retrieval/{dense,sparse,keyword}.py` L104/115/112 透传 `filters` | **GAP-14** |
+| 段位开关 | — | ⚠️ **默认观察段** | `config/settings.py` L381-387 `OPENRAG_IDENTITY_AGENT_SCOPE_REQUIRED` 默认 false；`api/agent_scope.py` L21-54 | **GAP-11** |
+
+**路由覆盖统计**（租户谓词出现次数）：documents 34 / collections 21 / governance 19 / index 4 / query 3 / system 3 / pageindex 3；**0 次**＝datasets、evaluation、multimodal、citations、connectors、harness、fairness、namespaces、organizations、users、tenants、plugins、cache_management、config_management、v1_4_routes、endpoints。其中 organizations/users/tenants/plugins/config 属平台管理面（租户维豁免可登记），但 **datasets / evaluation / multimodal / citations 承载文档内容样本，必须补租户维**。
+
+| # | 改动点 | 内容 |
+|---|---|---|
+| RAG-1 | `api/routes/query.py` `_verify_collection_in_scope`（L23-47） | 增 agent 校验：传入 `agent_id=read_agent_filter(request, settings)`，跨 agent → 404（**GAP-10，零迁移，最高优先**） |
+| RAG-2 | `api/routes/index.py` L37-49 | 索引入口同样带 agent（`resolve_agent_scope(require_agent=True)`），防跨 agent 触发他域索引 |
+| RAG-3 | 存量归属回填盘点 | 统计 collections/documents `agent_id IS NULL` 行数并按租户/创建时间出清单 → 人工确认归属 → 幂等回填（切强制段前置） |
+| RAG-4 | 切强制段 | 回填完成后 `OPENRAG_IDENTITY_AGENT_SCOPE_REQUIRED=true`；切段前后各跑一次跨 agent 404 回归（顺序错会造成「知识库突然查不到」） |
+| RAG-5 | `storage/sqlite.py`/`postgres.py` chunks 补 `agent_id` 列 + 迁移（P4-07 同款演进式幂等迁移 L101-104） | 由 document 归属推导回填；支撑向量检索注入 agent 谓词 |
+| RAG-6 | query_logs 补 `tenant_code`（建议同补 agent_id） | 审计面无租户维（GAP-12）；历史行回填 default 域并登记 |
+| RAG-7 | governance_lifecycle / governance_transition 补 agent_id | 治理链路与集合归属对齐（GAP-12） |
+| RAG-8 | datasets / evaluation / multimodal / citations 路由接 `request_tenant_code` + `read_agent_filter` | 评测数据集与多模态检索按 (tenant, agent) 过滤；存量数据集出归属清单回填（GAP-13） |
+| RAG-9 | 向量检索层注入域谓词 | `retrieval/{dense,sparse,keyword}.py` 组装 `filters` 时强制并入 `tenant_code`（及强制段下 `agent_id`），与调用方 filters 合并（GAP-14 纵深防御） |
+| RAG-10 | TDD | 落点 `tests/unit/api/test_api_routes_agent_scope.py`（L119-168 已有强制段用例风格）：跨 agent query 404 / 观察段兼容回归 / 切段后跨 agent 404 / 评测数据集跨租户不可见 |
+
+**验收**：强制段下缺 X-Agent-Id 写路径 401、跨 agent 查询与索引 404、评测/多模态跨租户不可见；存量回填后跨 agent 回归 0 failed。
+
+**实施记录（v1.1.2，RAG-1 已完成；RAG-2~10 待启动）**：
+
+| 项 | 落地内容 |
+|---|---|
+| RAG-1 | `api/routes/query.py`：`_verify_collection_in_scope` 增 `settings` 参数，经 `read_agent_filter(request, settings)` 注入 agent 谓词（与 collections/documents 读端点同构）；`query` / `stream` / `retrieve` 三端点统一 `Depends(get_settings_dep)` 接线。观察段返回 None → 行为不变；强制段跨 agent 集合 → 404 |
+| 测试证据 | 新增 `tests/unit/api/test_query_agent_scope.py` 5 用例：**RED 2 failed**（跨 agent query/retrieve 现状放行 200，GAP-10 泄露实证）→ **GREEN 5 passed**（跨 agent 404 ×2 + 归属 agent 200 ×2 + 观察段兼容 ×1）；既有 P4-07/P4-08 agent scope 簇 9 passed 无回归 |
+| 全量回归 | 2991 passed / 39 failed / 1 skipped——39 项经 **stash 基线对照逐类核实**：Qdrant 客户端版本兼容 11（`AsyncQdrantClient.search` 属性缺失等）、metrics mock 兼容 23、缺 openai 依赖 2、本地 .env 渗入 2（redis/llm 指向真实实例）、mock 隔离性 1——全部既有基线，与本项零关联 |
+| lint | ruff 0 新增 |
+| 迁移 | 无（复用既有 `get_collection` agent_id 谓词） |
+
+**RAG-2 实施记录（v1.1.3，已完成）**：
+
+| 项 | 落地内容 |
+|---|---|
+| RAG-2 | `api/routes/index.py` `build_index`：新增 `_verify_collection_in_scope` 集合预校验（RAG-1 同构，`read_agent_filter` 注入）——强制段跨 agent 集合 → 404 且不触碰枚举/索引链；`list_documents` 枚举补 `agent_id` 谓词（观察段 None 不过滤） |
+| 顺手修复 | 既有生产 bug：`list_documents` 返回 `(docs, total)` 元组而旧代码直接遍历 `doc.id`——对 SQLiteStore/PostgresStore 两 store 均必然 500，改为元组解包（两 store 签名一致） |
+| 测试证据 | 新增 `tests/unit/api/test_index_agent_scope.py` 3 用例：**RED 2 failed**（跨 agent build 放行 200 + 枚举谓词缺失）→ **GREEN 3 passed**（跨 agent 404 且 list_documents 未被调用 + 归属 200 且 kwargs 含 agent_id + 观察段兼容）；既有 `test_api_routes_web3` 2 用例同步适配新契约（补 store/settings override + 元组签名），并新增枚举谓词断言 |
+| 全量回归 | 2994 passed / 39 failed / 1 skipped——39 项与 RAG-1 基线**逐条一致零新增**（passed +3 = 新用例）；agent scope 相关簇 38 passed |
+| lint | ruff 0 新增（--fix 清理 4 个 F401 存量未用导入） |
+| 迁移 | 无 |
+
+**RAG-3 实施记录（v1.1.4，已完成——存量归属盘点）**：
+
+**盘点范围**（2026-12-20 只读探查）：
+
+| 数据面 | 位置 | 结果 |
+|---|---|---|
+| collections | PG 共享库 `192.168.0.5432/nuct`（`.env` 当前指向） | **0 行**（总览分布为空；`agent_id IS NULL` 0 行） |
+| documents | 同上 | **0 行**；与所属集合 agent 不一致 0 行 |
+| chunks | 同上 | **0 行**（tenant 列有 / agent 列无） |
+| query_logs | 同上 | 1 行（**无 tenant 列 / 无 agent 列**——RAG-6 回填对象） |
+| governance_lifecycle / transition | 同上 | 36 / 108 行（tenant 列有 / **agent 列无**——RAG-7 回填对象） |
+| SQLite `openrag_test.db` / `openrag_smoke.db` | `.trae-cn\work\6a8c...\`（`.env` 注释历史路径） | **空库残留**（journal 回滚后 0 表），不承载存量 |
+
+**盘点结论**：
+
+1. **可回填清单为空**：collections/documents 无任何 `agent_id IS NULL` 行——回填 SQL 空转，**RAG-4 切强制段的存量回填前置天然满足**，可直接进入切段流程；
+2. 残余回填对象极小且属后续步骤范畴：query_logs 1 行（RAG-6 补列时回填 default 域）、governance 144 行（RAG-7 加列时由所属集合推导回填，联调数据量极小）；
+3. 生产环境执行前须重跑本盘点（生产形态可能与联调不同——生产库若存在 NULL 集合，仍需按 §3.2 RAG-3 流程出清单人工确认归属）。
+
+### 3.3 RingBot（实施序 ③：GAP-8/9，persons 链复用）
+
+**数据面矩阵**：persons 链完备（`TenantVisibilityFilter` 双滤 `tenant_id==tenant AND org_id IN visible_org_ids`；`_ensure_person_visible` 按 id 越权裁决；`TenantScopedQuery` fail-closed）；`Person` 表 tenant_id/org_id/user_id/subject_ref 齐备；deps.py org_ids 回退遗留（O6 待裁决，不阻塞）。
+
+| # | 改动点 | 内容 |
+|---|---|---|
+| RB-1 | `api/personas.py` 列表（L24-36） | 接入 `TenantVisibilityFilter.apply()`；**前置核查**：`Persona` 表是否有 tenant_id/org_id 列，无则补列 + 由 person 链推导幂等回填 |
+| RB-2 | personas 详情/标签/时间线/生成族端点 | 接入 `_ensure_persona_visible()`（对齐 `_ensure_person_visible` 模式） |
+| RB-3 | 其余裸查面盘点 | call_records / voice / dialog 端点逐个核对归属谓词，同款接入 |
+| RB-4 | TDD | personas 跨租户 404 / 列表租户隔离 / 越权裁决契约 |
+
+**验收**：personas 族全端点租户隔离 + 全量回归 0 failed。
+
+### 3.4 OpenMemory（实施序 ④：GAP-5 迁移执行）
+
+**现状**：约定书 v1.0.0 + M1 预检 v1.0.0 + 孤儿清理方案（评估报告 §6.1）已核定；委托收窄/TTL 已实施；复合值源头确认（OpenBase `inject.py` L211-217 X-Subject-ID `{tenant}_{subject}`）。
+
+| # | 步骤 | 内容 |
+|---|---|---|
+| OM-1 | M3 孤儿清理 | 评估报告 §6.1 S1-S5（18 行软删，id 清单已附，待批准） |
+| OM-2 | M2b 复合值归一 | 223 行剥前缀还原纯 subject_id；前置：主体映射人工确认 + OB-1 出站归一 |
+| OM-3 | M2b 测试残留处置 | `user-1` 3,034 行等测试主体批量软删（联调口径确认后） |
+| OM-4 | M4 收紧 | owner 禁空守卫（A5）+ 复合值形态断言——前置 OM-1/2/3 |
+| OM-5 | M5 验证 | 三形态探针 + 委托收窄回归 + dialtest 双用例 |
+| OM-6 | 辅面核对 | graph_outbox / audit_log / session_registry_meta 过滤键；Qdrant payload 归属同步方案 |
+
+**验收**：约定书 §6 六条 + active 集 owner 空值=0 + 复合值形态行数=0。
+
+### 3.5 DPS（实施序 ⑤：GAP-7 租户过滤强制化）
+
+**数据面矩阵**：独立 FastAPI 画像系统（PG 主 + SQLite 备）；`tenant_middleware` 构造 TenantContext（X-Org-ID/X-Tenant-ID/X-User-ID）；`engines/tenant_context.py` 上下文传播 + `enforce_tenant_scope()` 开关；`query_engine.py` 单查 L66-147 / 批查 L166-234 **有上下文才追加 `AND tenant_id=?`**；任务面靠 `x_tenant_id` 请求参数（routes_profiles.py L590-639）；`security/data_scope.py` org_subtree 数据范围。
+
+| # | 改动点 | 内容 |
+|---|---|---|
+| DPS-1 | `enforce_tenant_scope` 切强制 | 缺租户上下文 fail-closed（存量内部脚本需显式声明租户或入白名单） |
+| DPS-2 | 任务面参数化收口 | `x_tenant_id` 改为从 TenantContext 取，客户端自报不可采信，参数仅兼容审计 |
+| DPS-3 | 主体维评估 | 画像按 person_id 定位即主体维内嵌；列表/任务面按运营口径裁定（预期豁免，对齐 §5.2.4） |
+| DPS-4 | TDD | 缺租户拒绝 / 跨租户不可见 / 伪造 x_tenant_id 不生效 |
+
+**验收**：强制态无租户请求全拒 + 回归 0 failed。
+
+### 3.6 OpenBase（实施序 ⑥：收尾复核）
+
+| # | 改动点 | 内容 |
+|---|---|---|
+| OB-1 | X-Subject-ID 复合值归一 | `inject.py` L211-217 `{tenant}_{subject}` 改纯 subject_id（OM-2 前置）；消费方兼容核对后变更并登记 |
+| OB-2 | 全 proxy 出站复核 | rag_proxy / llm_proxy / 其它 proxy 出站头装配与 memory_proxy 同构性核对（防漏网直转发） |
+| OB-3 | GAP-3 豁免确认 | DPS 候选主体维豁免结论向画像运营确认留痕；如需主体维另行立项 |
+| OB-4 | 委托一致性校验留痕 | memory_proxy L359-423 委托 subject 与请求体一致性校验登记入约定书附录（F2 契约的纵深层） |
+
+**验收**：复合值形态不再产生（OpenMemory M5 佐证）+ 各 proxy 出站头装配核对清单。
+
+## 4. 总推进路线（六系统六步）
+
+```
+① OpenLLM    GAP-1/6 会话双谓词 + 归属校验（无迁移，TDD）        ← 最先：成本最低
+② OpenRAG    GAP-10 查询/索引补 agent 校验（无迁移）→ 存量 agent_id 回填 → 切强制段
+             → GAP-12/13 表与路由补维 → GAP-14 向量层域谓词
+③ RingBot    GAP-8/9 personas 族接 TenantVisibilityFilter（前置：Persona 表列核查）
+④ OpenMemory M3 孤儿清理 → M2b 复合值归一 → M4 收紧 → M5 验证（各项待批准清单）
+⑤ DPS        enforce_tenant_scope 强制化 + x_tenant_id 收口
+⑥ OpenBase   X-Subject-ID 归一 + 全 proxy 复核 + 豁免留痕
+```
+
+**依赖关系**：
+1. ⑥ OB-1（X-Subject-ID 归一）是 ④ OM-2（复合值归一）的**前置**——先断污染源再清存量；
+2. ② OpenRAG 内部顺序强约束：**先回填 agent_id → 再切强制段 → 最后补 chunks/向量层谓词**（顺序错会造成「知识库突然查不到」）；
+3. 其余步骤相互独立可并行。
+
+## 5. 统一验收与回归口径
+
+1. 每系统实施完成 → 该系统全量回归 0 failed + ruff 零新增；
+2. 涉迁移步骤（RB-1 若补列、RAG-3/5/6/7/8、OM-2/3）执行前后行数快照 + 幂等复跑验证；
+3. 全链路终验：六系统完成后一轮动态越权探针（评估报告 §6 序 6），结论补录评估报告 v1.2.0；
+4. 每系统实施完成在本报告升版登记（实施记录小节逐项打勾）。
+
+## 6. 实施记录台账（v1.1.1 起）
+
+| 序 | 系统 | 缺口 | 状态 | 验收证据 | 留痕 |
+|---|---|---|---|---|---|
+| ① | OpenLLM | GAP-1 / GAP-6 | ✅ 已完成 | 新用例 12 passed；会话簇 49 passed；全量 4624 passed（4 项既有 DPS 映射失败无关）；无迁移 | OpenLLM `feature/s4-identity-channel-b` 提交；本报告 v1.1.1 §3.1 |
+| ② | OpenRAG | GAP-10~14 | 🔶 RAG-1/RAG-2/RAG-3 已完成（GAP-10 查询面+索引面闭环；存量盘点可回填 0，切段前置满足）；RAG-4~10 待启动 | RAG-1：5 passed；RAG-2：3 passed；agent scope 簇 38 passed；全量 2994 passed / 39 既有基线失败零新增；盘点：collections/documents/chunks 0 行、governance 144 行缺 agent 列 | OpenRAG `release/v1.10.0` 提交 `3b6f8cb`/`0a1e286`；本报告 v1.1.4 §3.2 |
+| ③ | RingBot | GAP-8/9 | ⬜ 待启动 | — | — |
+| ④ | OpenMemory | GAP-5 | ⬜ 待启动（约定书+预检+孤儿方案已备） | — | 约定书 v1.0.0 / 预检 v1.0.0 |
+| ⑤ | DPS | GAP-7 | ⬜ 待启动 | — | — |
+| ⑥ | OpenBase | OB-1~4 | ⬜ 待启动 | — | — |
+
+**附注**：全量回归中 OpenLLM 既有 4 项失败（`tests/unit/test_dps_code_map.py::TestProfileHeaderTrigger::test_headers_assembled_with_tenant_only`、`tests/unit/test_outbound_identity_wiring.py::TestProfileAdapterWiring` ×3）为 DPS 租户码桥接（CR-148-029）相关既有用例，断言 `tenant-1` 与实际 `dps-tenant-001` 不符；与本次会话面改动无调用关系，登记为既有基线问题，不并入本项闭环。
+
+## 7. 附录：探查证据索引
+
+| 系统 | 关键证据 |
+|---|---|
+| OpenLLM | `conversation_service.py` L87-116（list）/ L118-138（archive）/ **L140-160（delete，GAP-6）**；`conversations.py` L55-75；`models/conversation.py` L21-63；`auth_service.py` L398-404；`identity/namespace.py` L233-347 |
+| OpenRAG | `api/agent_scope.py` L21-54；`config/settings.py` L381-387（默认 false）；`storage/sqlite.py` L77-86（agent 谓词）/L101-104（P4-07 迁移）/L183-205（collections 双列）/L207-231（documents 双列）/**L233-255（chunks 缺 agent）**/**L257-273（query_logs 无租户）**/L275-303（governance 缺 agent）；`api/routes/collections.py` L163/L224/L263/L302/L411/L459；`api/routes/documents.py` L414-L696；**`api/routes/query.py` L23-47（GAP-10）**；`api/routes/index.py` L37-49；`api/routes/datasets.py` L57-211；`api/routes/multimodal.py` L169-496；`storage/qdrant.py` L678-729；`retrieval/{dense,sparse,keyword}.py` L104/L115/L112；`tests/unit/api/test_api_routes_agent_scope.py` L119-168 |
+| RingBot | `services/tenant_visibility.py` L47-154；`models/person.py` L72-149；`api/persons.py` L16-67/L210-220；**`api/personas.py` L24-36（裸查，GAP-8）** |
+| DPS | `middleware/tenant_middleware.py` L117-189；`engines/tenant_context.py` L31-92；`engines/query_engine.py` L66-234（可选谓词，GAP-7）；`rest_api/routes/routes_profiles.py` L590-639；`security/data_scope.py` L122-180 |
+| OpenMemory | 约定书 v1.0.0 + 预检报告 v1.0.0（OpenMemory doc/design、doc/development，commit `9e10418`/`00e7b3c`）；OpenBase `inject.py` L211-217 |
+| OpenBase | `memory_proxy.py` L359-423（委托一致性校验）；GAP-3 豁免基线（评估报告 §5.2.4） |
