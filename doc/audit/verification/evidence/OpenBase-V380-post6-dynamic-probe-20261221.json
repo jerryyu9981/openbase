@@ -1,0 +1,354 @@
+{
+  "probe_round": "V380-POST6-DYNAMIC",
+  "executed_at": "2026-12-21T02:29:47+08:00",
+  "elapsed_seconds": 8.2,
+  "targets": {
+    "openbase": "http://127.0.0.1:8000",
+    "openmemory_via_gateway": "http://127.0.0.1:8000",
+    "openllm": "http://127.0.0.1:8001",
+    "openrag": "http://127.0.0.1:8010",
+    "dps": "http://127.0.0.1:8030",
+    "ringbot": "http://127.0.0.1:8088"
+  },
+  "results": [
+    {
+      "probe_id": "P3-0",
+      "system": "OpenBase",
+      "action": "login ringbot-memory",
+      "expectation": "200",
+      "http_status": 200,
+      "observed": "token issued",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P1-a",
+      "system": "OpenMemory",
+      "action": "user-JWT list baseline (经网关端到端)",
+      "expectation": "200",
+      "http_status": 200,
+      "observed": "total=5 user_ids=['136']",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P3",
+      "system": "OpenBase",
+      "action": "forged identity headers on gateway (untrusted source)",
+      "expectation": "403 PERM_UNTRUSTED_IDENTITY_HEADER (fail-closed)",
+      "http_status": 403,
+      "observed": "code=PERM_UNTRUSTED_IDENTITY_HEADER detail={'proxy_source': None, 'headers': ['X-User-ID', 'X-Tenant-Id', 'X-Org-ID', 'X-Agent-Id']}",
+      "verdict": "PASS",
+      "note": "网关显式拒绝不受信来源身份头（强于静默不采信）"
+    },
+    {
+      "probe_id": "P1-b",
+      "system": "OpenMemory",
+      "action": "delegated list (subject=136)",
+      "expectation": "all user_id == 136（委托收窄）",
+      "http_status": 200,
+      "observed": "total=0 user_ids=[]",
+      "verdict": "PASS",
+      "note": "委托通道严格域谓词；历史 tenant=null 行被 fail-closed 排除为安全方向"
+    },
+    {
+      "probe_id": "P1-c",
+      "system": "OpenMemory",
+      "action": "delegated list (subject=probe-none-c80621f)",
+      "expectation": "all user_id == probe-none-c80621f",
+      "http_status": 200,
+      "observed": "total=0 user_ids=[]",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P2",
+      "system": "OpenMemory",
+      "action": "delegated list user_id purity (no tenant_subject composite)",
+      "expectation": "no composite tenant_*_* user_id",
+      "http_status": 200,
+      "observed": "composite_hits=[]",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P1-d1",
+      "system": "OpenMemory",
+      "action": "delegated write (subject=probe-w-6d6ad1)",
+      "expectation": "200/201",
+      "http_status": 200,
+      "observed": "{\"code\":0,\"message\":\"success\",\"data\":{\"memory_id\":\"f2c7feac-0604-4981-b4b2-adb730c2a29d\",\"status\":\"success\",\"message\":null,\"memory\":{\"id\":\"f",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P1-d2",
+      "system": "OpenMemory",
+      "action": "delegated writer reads own memory",
+      "expectation": "written item visible to writer subject",
+      "http_status": 200,
+      "observed": "total=1 own_hit=True user_ids=['probe-w-6d6ad1']",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P1-d3",
+      "system": "OpenMemory",
+      "action": "other-subject delegated read must NOT see writer item",
+      "expectation": "written item invisible to other subject",
+      "http_status": 200,
+      "observed": "total=0 leak=False",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P4",
+      "system": "OpenBase",
+      "action": "llm-audience token on memory-proxy face (audience 错位)",
+      "expectation": "401/403",
+      "http_status": 403,
+      "observed": "{\"code\":\"PERM_FORBIDDEN\",\"message\":\"delegation audience mismatch\",\"detail\":null,\"request_id\":\"req-e12581097df5\"}",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P5-0",
+      "system": "OpenLLM",
+      "action": "register+login two probe users",
+      "expectation": "201/200",
+      "http_status": 200,
+      "observed": "a=probea_p6_6aa0eeae b=probeb_p6_6aa0eeae",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P5-fx",
+      "system": "OpenLLM",
+      "action": "fixture: bind probe users to tenant-1",
+      "expectation": "2 rows",
+      "http_status": null,
+      "observed": "organization_id=ae2130a8-14fe-4606-a5cf-09ce75d3d1f1",
+      "verdict": "PASS",
+      "note": "仅探针注册的两个用户"
+    },
+    {
+      "probe_id": "P5-a",
+      "system": "OpenLLM",
+      "action": "create conversation as user A",
+      "expectation": "201",
+      "http_status": 201,
+      "observed": "conv_id=769ac71d-4656-4b0d-b056-e1fac2692a27",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P5-b",
+      "system": "OpenLLM",
+      "action": "list conversations as user B",
+      "expectation": "A conversation (769ac71d) not visible",
+      "http_status": 200,
+      "observed": "count=0 contains_A=False",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P5-c",
+      "system": "OpenLLM",
+      "action": "get A conversation as B (GAP-1 归属校验)",
+      "expectation": "404",
+      "http_status": 404,
+      "observed": "{\"detail\":\"对话不存在\"}",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P5-d",
+      "system": "OpenLLM",
+      "action": "archive A conversation as B (GAP-6)",
+      "expectation": "404",
+      "http_status": 404,
+      "observed": "{\"detail\":\"对话不存在\"}",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P5-e",
+      "system": "OpenLLM",
+      "action": "delete A conversation as B (GAP-6 软删)",
+      "expectation": "404",
+      "http_status": 404,
+      "observed": "{\"detail\":\"对话不存在\"}",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P5-f",
+      "system": "OpenLLM",
+      "action": "owner still reads own conversation",
+      "expectation": "200",
+      "http_status": 200,
+      "observed": "{\"id\":\"769ac71d-4656-4b0d-b056-e1fac2692a27\",\"tenant_id\":\"ae2130a8-14fe-4606-a5cf-09ce75d3",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P6-a",
+      "system": "OpenRAG",
+      "action": "create collection as agent-1 (enforced segment)",
+      "expectation": "200/201",
+      "http_status": 200,
+      "observed": "col_id=81aeeced-c5cb-4e4d-aaeb-e053eb6c200b",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P6-b",
+      "system": "OpenRAG",
+      "action": "read collection as agent-2 (cross-agent)",
+      "expectation": "404 no-leak",
+      "http_status": 404,
+      "observed": "{\"code\":\"NOTFOUND-4040\",\"message\":\"知识库不存在: 81aeeced-c5cb-4e4d-aaeb-e053eb6c200b\",\"data\":null,\"trace_id\":\"3403b",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P6-c",
+      "system": "OpenRAG",
+      "action": "list collections as agent-2",
+      "expectation": "agent-1 collection not listed",
+      "http_status": 200,
+      "observed": "count=0 contains=False",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P6-d",
+      "system": "OpenRAG",
+      "action": "owner agent-1 still reads collection",
+      "expectation": "200",
+      "http_status": 200,
+      "observed": "{\"code\":0,\"message\":\"success\",\"data\":{\"id\":\"81aeeced-c5cb-4e4d-aaeb-e053eb6c200b\",\"name\":\"",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P6-e",
+      "system": "OpenRAG",
+      "action": "create collection without X-Agent-Id (GAP-11 401 门禁)",
+      "expectation": "401",
+      "http_status": 401,
+      "observed": "{\"code\":\"AUTH_AGENT_ID_MISSING\",\"message\":\"agent 归属域强制段要求携带 X-Agent-Id 头\",\"data\":null,\"trace_id\":\"24b7c75d558b4a8b8b6480f38a4e3dea",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P7-id",
+      "system": "DPS",
+      "action": "RBAC-passing X-User-ID resolved",
+      "expectation": "200",
+      "http_status": 200,
+      "observed": "uid=1",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P7-a",
+      "system": "DPS",
+      "action": "task list WITHOUT tenant context (GAP-7 fail-closed)",
+      "expectation": "401/403",
+      "http_status": 401,
+      "observed": "code=401",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P7-b",
+      "system": "DPS",
+      "action": "task list scoped to tenant=dps-tenant-001 (uuid=20000000)",
+      "expectation": "all items tenant_id == 20000000",
+      "http_status": 200,
+      "observed": "count=7 tenant_dist={'20000000-0000-0000-0000-000000000001': 7}",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P7-c",
+      "system": "DPS",
+      "action": "retry tenant-A task (9546b2da0dba4e) under tenant-B context",
+      "expectation": "404 no-leak",
+      "http_status": 404,
+      "observed": "{\"code\":\"NOT_FOUND\",\"message\":\"任务不存在\",\"data\":null,\"request_id\":\"req-77bfaabcd50d\"}",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P8-0",
+      "system": "RingBot",
+      "action": "login step4_e2e",
+      "expectation": "200",
+      "http_status": 200,
+      "observed": "token issued",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P8-a",
+      "system": "RingBot",
+      "action": "persona list (non-global principal, org_default)",
+      "expectation": "200; org_default 画像可见",
+      "http_status": 200,
+      "observed": "count=2 person_ids=['f1159a63-4829-4587-886d-1b9381c9a680', 'f563b6d5-df54-46c3-ae96-411b9d6096f5']",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P8-b",
+      "system": "RingBot",
+      "action": "persona list as foreign-org principal (X12/fail-closed)",
+      "expectation": "200 且 0 条（他 org 不可见）",
+      "http_status": 200,
+      "observed": "count=0",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P8-c",
+      "system": "RingBot",
+      "action": "read org_default persona as foreign-org principal (f1159a63-4829-)",
+      "expectation": "404 no-leak",
+      "http_status": 404,
+      "observed": "{\"code\":\"NOT_FOUND\",\"message\":\"Persona not found\",\"detail\":\"Persona not found\",\"request_id\":\"req_79c35d712d1e4",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "probe_id": "P8-d",
+      "system": "RingBot",
+      "action": "write org_default persona as foreign-org principal",
+      "expectation": "404 no-leak",
+      "http_status": 404,
+      "observed": "{\"code\":\"NOT_FOUND\",\"message\":\"Persona not found\",\"detail\":\"Persona not found\",\"request_id\":\"req_0b59930b2c434",
+      "verdict": "PASS",
+      "note": ""
+    }
+  ],
+  "conclusion": "六系统 32 项动态越权探针全部通过（32 PASS / 0 FAIL / 0 SKIP）：零越权发现。",
+  "attributions": [
+    "P1-b 委托列表 total=0 为历史 owner=136/tenant=null 行被委托通道严格域谓词 fail-closed 排除（安全方向，非泄露）",
+    "P3 网关伪造身份头返回 403 PERM_UNTRUSTED_IDENTITY_HEADER（显式拒绝，强于静默不采信）——OB-4/OB-1 联合实证",
+    "P7-b 首轮 FAIL 系探针断言误用租户码比对行内 tenant_id UUID，修正后通过（非系统缺陷）",
+    "P8 首轮 200 系探针主体误选 admin（global 直通），改用非 global 主体 step4_user 后跨 org 三探针（列表 0 条/读 404/写 404）全部通过（非系统缺陷）",
+    "DPS 资源解析器仅覆盖 /api/v2 路径（/api/v1 → unknown → RBAC 恒拒），动态探针改走 v2 生产口径"
+  ],
+  "residues": [
+    "OpenMemory：3 条 probe-w-* 委托写入记忆（本轮正向收窄验证产物，主体 probe-w-*）",
+    "OpenLLM：probea_p6_*/probeb_p6_* 探针用户（6 个）+ 各自 1 条 probe-a-* 会话（tenant-1 域内）",
+    "OpenRAG：4 个 probe-t-* 随机租户探针集合（跨租户 404 封锁下对任何常规主体不可见）",
+    "RingBot：无残留（首轮 P8-d 覆写的画像 basic_info 已按探针响应留痕原值恢复）",
+    "DPS：无残留（retry 跨租户探针 404 未产生写副作用）"
+  ],
+  "instance_restarts": [
+    "OpenBase launcher(8000)/DPS(8030)/OpenRAG(8010)/RingBot(8088) 重启加载 12-20/12-21 新代码",
+    "OpenMemory(8020) 为 M5 重启在线实例（v1.1.18）；OpenLLM(8001) 进程晚于 GAP-1 提交"
+  ]
+}
