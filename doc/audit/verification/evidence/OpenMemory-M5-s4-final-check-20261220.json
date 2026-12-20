@@ -1,0 +1,14 @@
+{
+  "checked_at": "2026-12-20T14:01:42.022976+00:00",
+  "owner_empty_active": 0,
+  "composite_active": 0,
+  "residue_active": 0,
+  "global_active_total": 620,
+  "total_rows": 3861,
+  "acceptance": {
+    "owner_empty_active_zero": true,
+    "composite_active_zero": true,
+    "residue_active_zero": true,
+    "global_active_620": true
+  }
+}
