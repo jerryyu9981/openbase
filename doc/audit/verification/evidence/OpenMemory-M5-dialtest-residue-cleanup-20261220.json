@@ -1,0 +1,9 @@
+{
+  "cleaned_at": "2026-12-20T15:07:26.577432+00:00",
+  "reason": "M5 dialtest 多轮重跑对话残留挤出偏好记忆（f07 预取断言）",
+  "scope": "今日新增 owner=ringbot-voice-delegation-p3 对话残留（历史 312 行保留）",
+  "found": 0,
+  "rows": [],
+  "affected": 0,
+  "idempotent_rerun": 0
+}
