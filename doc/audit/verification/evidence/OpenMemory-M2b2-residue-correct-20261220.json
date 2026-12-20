@@ -1,0 +1,28 @@
+{
+  "executed_at": "2026-12-20T13:12:03.107017+00:00",
+  "affected": 3172,
+  "idempotent_rerun": 0,
+  "scope_active_residual": 0,
+  "scope_total": 3177,
+  "scope_inactive": 3177,
+  "owner_empty_active": 0,
+  "global_active_total": 620,
+  "untouched_check": [
+    {
+      "owner": "1",
+      "active": 55
+    },
+    {
+      "owner": "179fc89c-c76b-47e7-a0b1-9659d03de663",
+      "active": 209
+    },
+    {
+      "owner": "jerry",
+      "active": 1
+    },
+    {
+      "owner": "ringbot-voice-delegation-p3",
+      "active": 312
+    }
+  ]
+}
