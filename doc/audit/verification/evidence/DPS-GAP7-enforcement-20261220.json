@@ -1,0 +1,45 @@
+{
+  "evidence_id": "DPS-GAP7-enforcement-20261220",
+  "item": "实施序 ⑤ DPS GAP-7 租户过滤强制化（核定报告 v1.1.18 §3.5 DPS-1~4）",
+  "date": "2026-12-20",
+  "repository": "DPS (main)",
+  "verification": {
+    "tdd_red": {
+      "file": "src/tests/test_dps_gap7_task_face_scope.py",
+      "result": "9 failed / 1 passed",
+      "findings": [
+        "缺租户拒绝：config 默认 false 时引擎/任务面缺域放行（DID NOT RAISE）",
+        "跨租户不可见：任务面 t1/t2 任务互可见（t-b 泄露实证）",
+        "伪造 x_tenant_id：自报头 t2 生效（越权改查域实证）"
+      ]
+    },
+    "tdd_green": {
+      "result": "10 passed",
+      "changes": [
+        "DPS-1: config.tenant_context_required 默认 false→true（GAP-7 强制化，生产门禁 validate_tenant_context_policy 口径不变）",
+        "DPS-2: routes_profiles 任务面 _resolve_task_face_tenant——服务端 TenantContext 恒优先，X-Tenant-ID 自报头仅非 HTTP 直调回退 + 不一致 WARN 审计，缺域 401；/portrait/tasks 列表与 /portrait/tasks/{id}/retry 归属裁决收口；/portrait/{person_id}/tasks 补上下文租户谓词（DPS-3 豁免面内嵌）",
+        "DPS-3: 裁定豁免——画像按 person_id 定位即主体维内嵌；person 维任务列表仅补租户谓词不强制拒绝（对齐评估报告 §5.2.4 GAP-3 豁免基线），运营口径确认随实施序 ⑥ OB-3 留痕",
+        "DPS-4: 三组探针 10 用例落地"
+      ],
+      "in_scope_fix": "mcp_server.portrait_search 未绑定租户上下文（D10 残留）——补 _bind_mcp_tenant 接线 + PortraitSearchInput 增 org_id/tenant_id 字段"
+    },
+    "regression": {
+      "baseline_before": "1 failed / 2346 passed / 3 skipped（该 1 failed 经核实系基线运行期间源文件被编辑导致 inspect.getsource 行号错位的伪失败，非既有基线）",
+      "after_initial": "26 failed / 2331 passed（25 例新增失败全部为『缺租户上下文』新语义类）",
+      "adaptation": "25 例按新语义修正用例身份构造（test_v280_coverage_gap3 17 / tenant_isolation attack_09 改断言 fail-closed / wave_c 任务面伪造头语义 / MCP tag_manage·portrait_search 补 org/tenant / tags 维度映射 2 例补上下文 / r9·b51·wave_b·v2_2_api 补显式上下文 / coverage_gap labels legacy 分支显式关开关）",
+      "final": "2357 passed / 0 failed / 3 skipped / 1 xfailed / 1 xpassed —— 回归 0 failed 达成"
+    },
+    "ruff": {
+      "method": "per-file HEAD vs current 规则计数对照（stdin-filename 同名比照）",
+      "new_findings_fixed": ["test_tenant_isolation SIM117×1", "test_batch3_r9_external_id I001×1"],
+      "reserved_baseline_noise": ["mcp_server/tools.py UP045×2（与该文件既有 90+ 处 Optional 风格一致，不单独改写）"],
+      "conclusion": "新增代码 ruff 零实质新增"
+    }
+  },
+  "acceptance": {
+    "enforced_rejects_no_tenant": true,
+    "regression_zero_failed": true,
+    "forged_header_ineffective": true
+  },
+  "whitelist_note": "存量内部脚本核验：scripts/p1_recompute_profiles.py、scripts/uat_walk_v211.py 均已显式 set_tenant_context 声明租户；后台任务 _run_calc_task 走 portrait_engine（raw SQL 携带显式参数）不经 contextvar 强制路径；未新增白名单常量需求（显式声明租户口径已覆盖存量面）"
+}
