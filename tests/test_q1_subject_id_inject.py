@@ -1,11 +1,16 @@
-"""Q1 方案 A：出站 `X-Subject-ID` 装配契约（2026-10-17）.
+"""Q1 方案 A + OB-1 归一修订：出站 `X-Subject-ID` 装配契约（2026-10-17 / 2026-12-21）.
 
-裁定：外部主体键 = ``{tenant_code}_{user_id}``，经专用头传输；
+Q1 裁定：外部主体键 = ``{tenant_code}_{user_id}``，经专用头传输；
 ``X-User-ID`` 保持 username/主体原义不变。
 
+OB-1 归一修订（2026-12-21，约定书 §7 风险 5 闭环）：``X-Subject-ID`` 改注入**纯
+subject_id**（复合值形态废止——主体 ID 含 ``_`` 时复合拼装产生歧义，曾致 OpenMemory
+owner 复合污染 232 行）。跨系统主体域隔离由 ``X-Tenant-ID`` 独立承载，两段信息
+不重复进单头。
+
 本组用例锁定：
-1. 有主体 + 有租户 → 注入 ``{tenant_code}_{user_id}``；
-2. 值使用**未互译**的 OpenBase tenant_code（目标系统映射不影响主体键）；
+1. 有主体 + 有租户 → 注入**纯 subject_id**（归一后形态）；
+2. 值不受目标系统码值互译影响（主体键取 OpenBase 事实源）；
 3. 无租户 / 无身份 → 不注入（零破坏）；
 4. 头名纳入入站裁剪集（防伪造）。
 """
@@ -26,7 +31,8 @@ def test_subject_id_uses_tenant_and_user() -> None:
         user_ctx={"id": "1", "tenant_code": "tenant-1", "role": "admin"},
         target_system="llm",
     )
-    assert headers[HEADER_SUBJECT_ID] == "tenant-1_1"
+    # OB-1 归一：纯 subject_id（复合值形态废止）
+    assert headers[HEADER_SUBJECT_ID] == "1"
     # X-User-ID 语义不变
     assert headers[HEADER_USER_ID] == "1"
 
@@ -40,7 +46,8 @@ def test_subject_id_not_translated_by_target_maps() -> None:
         org_value_map={"tenant-1": "dps-org-001"},
     )
     assert headers[HEADER_TENANT_ID] == "dps-tenant-001"
-    assert headers[HEADER_SUBJECT_ID] == "tenant-1_admin"
+    # OB-1 归一：主体键取纯值，且不受目标系统互译影响
+    assert headers[HEADER_SUBJECT_ID] == "admin"
 
 
 def test_no_subject_id_without_tenant() -> None:

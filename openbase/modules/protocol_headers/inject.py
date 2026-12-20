@@ -208,12 +208,18 @@ def build_outbound_headers(
                 },
             )
 
-    # Q1 裁定方案 A（2026-10-17）：显式外部主体键 = {tenant_code}_{user_id}。
-    # 用**未互译**的 tenant_code（OpenBase 事实源），保证跨系统同一主体键一致；
-    # 与 X-User-ID（username）分离，不改变 OpenMemory/OpenRAG 的主体归属。
+    # Q1 方案 A（2026-10-17）+ OB-1 归一修订（2026-12-21）：X-Subject-ID 注入
+    # **纯 subject_id**（复合值 ``{tenant}_{subject}`` 形态废止）。修订依据：
+    # 《OpenMemory-记忆归属主键统一跨仓架构约定书》§7 风险 5——主体 ID 含 ``_``
+    # 时复合拼装产生归属歧义（实测 OpenMemory owner 复合污染 232 行，M2b-① 已归一），
+    # 纯值断复合值污染源；跨系统主体域隔离由 X-Tenant-ID 独立承载。
+    # 消费方兼容核对（OB-1，2026-12-21）：OpenMemory/OpenRAG/RingBot 不读取该头；
+    # OpenLLM 纯透传（person_id 归约取原值，纯值路径既有测试覆盖）；DPS RBAC
+    # external_subject_id 原值优先 + Q1 兜底回退 X-User-ID（纯值安全）。
+    # 注入门槛保持原契约（有主体 + 有租户）不变，仅值归一为纯 subject_id。
     if subject_id and tenant_value:
         headers[HEADER_SUBJECT_ID] = validate_header_value(
-            HEADER_SUBJECT_ID, f"{tenant_value}_{subject_id}"
+            HEADER_SUBJECT_ID, subject_id
         )
 
     # X-User-Role：仅对**主体解析出的有效角色**做互译（§6.3/T6 挂点）；

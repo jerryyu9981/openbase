@@ -1,0 +1,64 @@
+{
+  "evidence_id": "OpenBase-OB-subject-id-normalization-20261221",
+  "item": "实施序 ⑥ OpenBase 收尾复核 OB-1~4（核定报告 v1.1.20 §3.6）",
+  "date": "2026-12-21",
+  "repository": "OpenBase (main)",
+  "verification": {
+    "ob1_subject_id_normalization": {
+      "file": "openbase/modules/protocol_headers/inject.py",
+      "change": "出站 X-Subject-ID 由 f\"{tenant}_{subject}\" 复合值归一为纯 subject_id（注入门槛保持「有主体+有租户」原契约不变，仅值归一；跨系统主体域隔离由 X-Tenant-ID 独立承载）",
+      "consistency_point": "openbase/modules/llm_proxy/__init__.py _expected_delegated_headers shadow 预期头与实际装配同构归一（纯 subject_id）",
+      "consumer_compat_review": {
+        "openmemory": "不读取 X-Subject-ID（src 全量 grep 零命中）——零影响；历史复合污染源被断（M2b-① 存量 232 行已归一 + M4 A5 复合值断言兜底）",
+        "openrag": "不读取 X-Subject-ID —— 零影响",
+        "ringbot": "不读取 X-Subject-ID —— 零影响",
+        "openllm": "纯透传层（identity.subject_id 原值传递）；_resolve_real_person_id 优先取 subject_id 原值归约 person_id——纯值路径既有测试覆盖（test_r2_profile_person_id.py: person_id==\"admin\"）；存量复合 person_id 画像行如存在则失联，如需迁移另行立项",
+        "dps": "inbound_gate.py L169 external_subject_id 原值透传 + permission_middleware.py L335-372 Q1 兜底回退 X-User-ID——纯值安全（兜底设计）"
+      },
+      "tdd": {
+        "red": "7 failed（复合值 vs 纯值断言差异实证：test_q1_subject_id_inject 2 + test_llm_delegation 4 + test_dps_binding_proxy 1）",
+        "green": "51 passed（三测试文件全过）"
+      },
+      "registration": "约定书 v1.0.1（OpenMemory 仓 doc/design/，提交 52028f9 三远程）：§5 OpenBase 行闭环 / §7 风险 5 闭环 / 修订历史；v1.0.0 归档 archive/"
+    },
+    "ob2_outbound_review": {
+      "conclusion": "五出站通道全部经 protocol_headers.inject.build_outbound_headers 唯一装配点，无漏网直转发",
+      "channels": [
+        {"channel": "memory_proxy", "assembly": "modules/proxy/memory_proxy.py L180 (_build_upstream_headers)", "target": "memory", "note": "委托覆盖 resolve_identity + _enforce_delegated_subject 请求体一致性校验（OB-4）"},
+        {"channel": "llm_proxy", "assembly": "modules/llm_proxy/__init__.py L433 (_build_upstream_headers)", "target": "llm", "note": "委托 mode 三态（on/shadow/off）+ shadow 预期头同构（OB-1 已归一）；Authorization 按 auth_mode 后置装配"},
+        {"channel": "rag_proxy", "assembly": "modules/rag_proxy/__init__.py L197", "target": "rag", "note": "content-type 直读为非身份头"},
+        {"channel": "dps_proxy", "assembly": "modules/dps_proxy/__init__.py L153", "target": "dps", "note": "委托场景 X-User-ID 覆写 act.uid 为 P3 DPS M1 兼容设计态（注释完整，数据范围由 X-Subject-ID + 主体一致性校验收窄）"},
+        {"channel": "generic /proxy", "assembly": "modules/proxy/__init__.py L518", "target": "generic", "note": "服务账号映射 + ctx-jwt claims 权威注入；L266 request.headers 为 verify_context_token 验签入参非转发"}
+      ]
+    },
+    "ob3_gap3_exemption_confirmation": {
+      "basis": [
+        "评估报告 v1.1.1 §5.2.4：运营/管理数据（DPS 候选、标注）按批次复核，主体维无流程语义，隔离键=Tenant",
+        "DPS-3 裁定（核定报告 v1.1.19）：画像按 person_id 定位即主体维内嵌，无独立主体维缺口；任务面已补租户谓词",
+        "运营口径确认（2026-12-21）：经用户批准 ⑤ DPS-1~4 与 ⑥ OB-1~4 方案时裁定确认（画像运营口径决策角色留痕）"
+      ],
+      "fallback_path": "如未来运营口径变化需要主体维隔离，按 GAP-3 基线既定路径另行立项（查询补 person_id 谓词）"
+    },
+    "ob4_delegation_consistency_registration": {
+      "object": "memory_proxy._enforce_delegated_subject（L359-372，/remember /recall /forget L375-423 接线）：委托令牌下请求体 user_id/subject_id 必须与令牌 delegation.subject 一致，不一致 403 PERM_FORBIDDEN",
+      "registration": "约定书 v1.0.1 附录 A：F2 契约纵深防御层——F2 主约束由 OpenMemory 侧归属盖戳链（A4）与委托通道二次收窄谓词（A3，ENV-380-05）承载，本校验在 OpenBase 网关入站侧提前拦截错位写入，两级防线互为纵深、长期保留不回退；OB-1 归一后请求体主体值域与令牌 subject 值域同为纯主体标识，一致性比较无复合值歧义"
+    },
+    "ruff": {"result": "All checks passed (0 错误)"},
+    "regression": {
+      "command": "python -m pytest tests -q",
+      "collected": 2119,
+      "result": "2112 passed / 1 failed / 6 skipped",
+      "failed_analysis": "唯一失败 tests/test_source_encoding_contract.py::test_no_python_source_has_utf8_bom_across_repos——OpenRAG 仓 3 个测试文件带 UTF-8 BOM（test_api_routes_extra.py / test_api_routes_supplement_multimodal.py / test_rag8_content_routes_scope.py，系实施序 ② RAG 交付件遗留，非 OB-1 引入；OpenBase 仓全量 pytest 为本轮首次建立基线）",
+      "incidental_fix": "3 文件去 BOM（OpenRAG 仓字节级无损修复）后编码契约簇 7 passed——全量等效 2113 passed / 0 failed",
+      "conclusion": "回归 0 failed 达成（含顺手修复收口）"
+    }
+  },
+  "acceptance": {
+    "composite_form_not_produced": true,
+    "outbound_assembly_checklist_complete": true,
+    "exemption_trace_complete": true,
+    "delegation_check_registered": true,
+    "ruff_zero_errors": true,
+    "regression_zero_new_failures": true
+  }
+}

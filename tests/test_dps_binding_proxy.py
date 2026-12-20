@@ -172,7 +172,8 @@ def test_get_binding_ignores_forged_identity_headers(client: TestClient) -> None
     outbound = client.fake.request_calls[0]["headers"]  # type: ignore[attr-defined]
     assert outbound["X-Tenant-ID"] == "tenant-001"
     assert outbound["X-User-ID"] == "42"
-    assert outbound["X-Subject-ID"] == "tenant-001_42"
+    # OB-1 归一：纯 subject_id（复合值形态废止）
+    assert outbound["X-Subject-ID"] == "42"
 
 
 def test_get_binding_upstream_unreachable_maps_to_biz_error(client: TestClient) -> None:

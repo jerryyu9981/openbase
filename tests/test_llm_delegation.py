@@ -251,13 +251,14 @@ def test_llm_chat_shadow_logs_expected_headers_without_switching(
     assert headers["X-User-ID"] == ACTOR
     assert headers["X-Agent-Id"] == ACTOR
     assert headers["X-Tenant-ID"] == TENANT
-    assert headers["X-Subject-ID"] == f"{TENANT}_{ACTOR}"
+    # OB-1 归一：纯 subject_id（复合值形态废止）
+    assert headers["X-Subject-ID"] == ACTOR
 
     records = [r for r in caplog.records if "delegation shadow" in r.getMessage()]
     assert records, "影子模式未记录预期改写日志"
     expected = records[0].expected_headers
     assert expected["X-User-ID"] == SUBJECT
-    assert expected["X-Subject-ID"] == f"{TENANT}_{SUBJECT}"
+    assert expected["X-Subject-ID"] == SUBJECT
     assert expected["X-Agent-Id"] == ACTOR
     assert expected["X-User-Role"] == "delegated_end_user"
 
@@ -269,7 +270,7 @@ def test_build_headers_on_mode_applies_delegated_identity(monkeypatch: pytest.Mo
         StarletteRequest(_request_scope()), user
     )
     assert headers["X-User-ID"] == SUBJECT
-    assert headers["X-Subject-ID"] == f"{TENANT}_{SUBJECT}"
+    assert headers["X-Subject-ID"] == SUBJECT
     assert headers["X-Tenant-ID"] == TENANT
     assert headers["X-Org-ID"] == TENANT
     assert headers["X-User-Role"] == "delegated_end_user"
@@ -284,7 +285,7 @@ def test_build_headers_shadow_keeps_service_identity(monkeypatch: pytest.MonkeyP
         StarletteRequest(_request_scope()), user
     )
     assert headers["X-User-ID"] == ACTOR
-    assert headers["X-Subject-ID"] == f"{TENANT}_{ACTOR}"
+    assert headers["X-Subject-ID"] == ACTOR
     assert headers["X-Agent-Id"] == ACTOR
 
 
@@ -452,7 +453,7 @@ def test_dps_proxy_accepts_profile_scope_and_checks_subject(client: TestClient) 
     headers = call["headers"]
     # DPS M1 仅消费 X-User-ID：委托时填 Key 归属主体（act.uid），并降级为只读角色
     assert headers["X-User-ID"] == "136"
-    assert headers["X-Subject-ID"] == f"{TENANT}_{SUBJECT}"
+    assert headers["X-Subject-ID"] == SUBJECT
     assert headers["X-Agent-Id"] == ACTOR
     assert headers["X-User-Role"] == "user"
 

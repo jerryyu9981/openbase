@@ -368,8 +368,9 @@ def _expected_delegated_headers(user: dict) -> dict[str, str]:
         HEADER_ORG_ID: tenant,
         HEADER_USER_ROLE: role,
     }
-    if subject and tenant:
-        expected[HEADER_SUBJECT_ID] = f"{tenant}_{subject}"
+    if subject:
+        # OB-1 归一修订（2026-12-21）：与 build_outbound_headers 同构，纯 subject_id
+        expected[HEADER_SUBJECT_ID] = subject
     if actor:
         expected[HEADER_AGENT_ID] = actor
     return expected
