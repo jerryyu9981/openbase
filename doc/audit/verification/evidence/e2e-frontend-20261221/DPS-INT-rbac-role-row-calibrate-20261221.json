@@ -1,0 +1,189 @@
+{
+  "action": "DPS-INT-RBAC-ROLE-ROW-CALIBRATE-20261221",
+  "executed_at": "2026-12-21T13:00:48.370835",
+  "scope": "platform.roles id in (2,3,4,41,42)，幂等补 5 个只读权限点（不动写权限）",
+  "added_permissions": [
+    "portrait_template:read",
+    "annotation_template:read",
+    "rate_limit:read",
+    "runtime_metric:read",
+    "alert_rule:read"
+  ],
+  "s1_snapshot": [
+    {
+      "id": 2,
+      "name": "admin",
+      "permissions": [
+        "portrait:create",
+        "portrait:read",
+        "portrait:update",
+        "portrait:delete",
+        "tag:create",
+        "tag:read",
+        "tag:update",
+        "tag:delete",
+        "report:read",
+        "organization:read",
+        "batch:create",
+        "batch:read",
+        "audit_log:read"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "operator",
+      "permissions": [
+        "portrait:create",
+        "portrait:read",
+        "portrait:update",
+        "portrait:delete",
+        "tag:create",
+        "tag:read",
+        "tag:update",
+        "tag:delete",
+        "report:read",
+        "organization:read",
+        "batch:create",
+        "batch:read"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "readonly",
+      "permissions": [
+        "portrait:read",
+        "tag:read",
+        "report:read",
+        "organization:read",
+        "batch:read"
+      ]
+    },
+    {
+      "id": 41,
+      "name": "org_admin",
+      "permissions": [
+        "portrait:create",
+        "portrait:read",
+        "portrait:update",
+        "portrait:delete",
+        "tag:create",
+        "tag:read",
+        "tag:update",
+        "tag:delete",
+        "report:read",
+        "organization:read",
+        "batch:create",
+        "batch:read",
+        "audit_log:read"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "user",
+      "permissions": [
+        "portrait:read",
+        "tag:read",
+        "report:read",
+        "organization:read",
+        "batch:read"
+      ]
+    }
+  ],
+  "s2_affected": [
+    {
+      "id": 2,
+      "name": "admin",
+      "added": [
+        "portrait_template:read",
+        "annotation_template:read",
+        "rate_limit:read",
+        "runtime_metric:read",
+        "alert_rule:read"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "operator",
+      "added": [
+        "portrait_template:read",
+        "annotation_template:read",
+        "rate_limit:read",
+        "runtime_metric:read",
+        "alert_rule:read"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "readonly",
+      "added": [
+        "portrait_template:read",
+        "annotation_template:read",
+        "rate_limit:read",
+        "runtime_metric:read",
+        "alert_rule:read"
+      ]
+    },
+    {
+      "id": 41,
+      "name": "org_admin",
+      "added": [
+        "portrait_template:read",
+        "annotation_template:read",
+        "rate_limit:read",
+        "runtime_metric:read",
+        "alert_rule:read"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "user",
+      "added": [
+        "portrait_template:read",
+        "annotation_template:read",
+        "rate_limit:read",
+        "runtime_metric:read",
+        "alert_rule:read"
+      ]
+    }
+  ],
+  "s2b_idempotent_rerun_missing": 0,
+  "s3_verify": [
+    {
+      "id": 2,
+      "name": "admin",
+      "all_present": true,
+      "perms_total": 18
+    },
+    {
+      "id": 3,
+      "name": "operator",
+      "all_present": true,
+      "perms_total": 17
+    },
+    {
+      "id": 4,
+      "name": "readonly",
+      "all_present": true,
+      "perms_total": 10
+    },
+    {
+      "id": 41,
+      "name": "org_admin",
+      "all_present": true,
+      "perms_total": 18
+    },
+    {
+      "id": 42,
+      "name": "user",
+      "all_present": true,
+      "perms_total": 10
+    }
+  ],
+  "s3_engine_136": [
+    {
+      "role_id": 41,
+      "all_present": true
+    }
+  ],
+  "note": "配合 DPS 代码变更：PRESET_PERMISSIONS 增 alert_rule:read + 预置角色授予（test_rbac_preset_alert_rule.py 10 passed）"
+}

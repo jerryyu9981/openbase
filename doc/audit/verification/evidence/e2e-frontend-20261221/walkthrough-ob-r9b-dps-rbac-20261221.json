@@ -1,0 +1,56 @@
+{
+  "round": "WALKTHROUGH-OB-UI-R9b-DPS-RBAC-CLEANUP-RETRY",
+  "executed_at": "2026-12-21T05:16:58.184Z",
+  "scope": "R9 中 len=0 的 4 页重访（加长等待 + reload 重试）",
+  "results": [
+    {
+      "warn_id": "W2",
+      "slug": "r9b-portrait-rules",
+      "url": "/portrait/rules",
+      "text_len": 367,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 规则引擎 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 评分规则 按当前激活的画像模板只读展示维度权重与打分规",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "warn_id": "W4",
+      "slug": "r9b-dps-scoring-types",
+      "url": "/portrait/dps/scoring-types",
+      "text_len": 196,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 评分类型 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 评分类型 评分口径与类型定义 全部状态 查询 共 0 ",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "warn_id": "W5",
+      "slug": "r9b-dps-annotation-templates",
+      "url": "/portrait/dps/annotation-templates",
+      "text_len": 434,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 标注模板管理 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 标注模板 采集契约：定义字段与标签产出，必须归属一",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "warn_id": "W8",
+      "slug": "r9b-config-rate-limits",
+      "url": "/platform/config/rate-limits",
+      "text_len": 7094,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 全局配置 数据字典 模块开关 API 密钥 画像接口限流 可观测与审计 AI 能力治理 开发者资源 画像接口限流 ringbot-memory 画像接口限流 DPS 限流状态只读视",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    }
+  ],
+  "verdict_stat": {
+    "pass": 4,
+    "warn": 0,
+    "fail": 0
+  }
+}

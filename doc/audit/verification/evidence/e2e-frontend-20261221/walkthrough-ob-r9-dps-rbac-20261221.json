@@ -1,0 +1,116 @@
+{
+  "round": "WALKTHROUGH-OB-UI-R9-DPS-RBAC-CLEANUP",
+  "executed_at": "2026-12-21T05:15:00.535Z",
+  "scope": "W1~W9（dps-proxy 403×9 页）清理回归：DPS 代码补 alert_rule:read 权限点（TDD 10 passed）+ 联调库角色行幂等补 5 个 read 权限点 + DPS 8030 重启",
+  "fix_detail": {
+    "dps_code": "permission_engine.py：PRESET_PERMISSIONS 增 (\"alert_rule\",\"read\")；admin/operator/readonly 预置角色补 alert_rule:read；新增 src/tests/test_rbac_preset_alert_rule.py（10 passed）+ 既有 RBAC/契约簇 72 passed 零回归",
+    "dps_db": "platform.roles id(2,3,4,41,42) 幂等补 5 个 read 权限点（快照/幂等重跑 0/复查留档 evidence/DPS-INT-rbac-role-row-calibrate-20261221.json）；136 绑定 org_admin(41) 引擎口径复核齐备",
+    "dps_restart": "8030 以 DATABASE_URL（.env.shared-infra POSTGRES_URL）口径重启"
+  },
+  "results": [
+    {
+      "warn_id": "W1",
+      "slug": "r9-portrait-relation",
+      "url": "/portrait/relation",
+      "text_len": 1520,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 关系视图 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 关系总览 模板分类 → 复合模板 → 子模板 → 标注",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "warn_id": "W2",
+      "slug": "r9-portrait-rules",
+      "url": "/portrait/rules",
+      "text_len": 0,
+      "snippet": "",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "FAIL"
+    },
+    {
+      "warn_id": "W3",
+      "slug": "r9-dps-templates",
+      "url": "/portrait/dps/templates",
+      "text_len": 407,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 模板族管理 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 画像模板 评分契约：定义维度、权重与打分规则，激活后",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "warn_id": "W4",
+      "slug": "r9-dps-scoring-types",
+      "url": "/portrait/dps/scoring-types",
+      "text_len": 0,
+      "snippet": "",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "FAIL"
+    },
+    {
+      "warn_id": "W5",
+      "slug": "r9-dps-annotation-templates",
+      "url": "/portrait/dps/annotation-templates",
+      "text_len": 0,
+      "snippet": "",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "FAIL"
+    },
+    {
+      "warn_id": "W6",
+      "slug": "r9-dps-annotations",
+      "url": "/portrait/dps/annotations",
+      "text_len": 629,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 标注作业台 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 标注记录与审核 标注记录：选择主体 → 按模板录入 ",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "warn_id": "W7",
+      "slug": "r9-dps-tags",
+      "url": "/portrait/dps/tags",
+      "text_len": 906,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 标签体系查看 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 标签体系 语义定义：标签分类与标签值词表；标注模板",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "warn_id": "W8",
+      "slug": "r9-config-rate-limits",
+      "url": "/platform/config/rate-limits",
+      "text_len": 0,
+      "snippet": "",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "FAIL"
+    },
+    {
+      "warn_id": "W9",
+      "slug": "r9-obs-dps-monitor",
+      "url": "/platform/observability/dps-monitor",
+      "text_len": 343,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 日志中心 统一监控 GPU 资源 用量统计 计费 服务发现与编排 聚合网关测试 成本分析 告警中心 画像系统监控 AI 能力治理 开发者资源 画像系统监控 ringb",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    }
+  ],
+  "verdict_stat": {
+    "pass": 5,
+    "warn": 0,
+    "fail": 4
+  }
+}
