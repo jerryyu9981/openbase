@@ -1,0 +1,11 @@
+{
+  "round": "V380-E2E-FRONTEND-R4",
+  "executed_at": "2026-12-21T03:51:11.202Z",
+  "note": "跨 org 主体（org-probe-b）UI 探针；令牌为探针口径重签，与 API 探针 P8-b 同源",
+  "step4_user_cross_org": {
+    "rowCount": 0,
+    "emptyHint": true,
+    "snippet": "跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 人员管理 人物画像 标签管理 数据标注 记忆管理 系统管理 首页 / 综合管理 / 人物画像 数据范围：城西区 · 城西区司法局 人物画像管理 搜索 人员ID 标签数量 置信度 版本 最后同步 更新时间 操作 No Data Total 0 10/page 1 Go to",
+    "screenshot": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\204-r3-rb-persona-cross-org.png"
+  }
+}

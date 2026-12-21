@@ -1,0 +1,37 @@
+{
+  "round": "V380-E2E-FRONTEND-R3",
+  "executed_at": "2026-12-21T03:50:12.489Z",
+  "note": "step4_user 令牌为探针口径重签；OpenMemory 控制台错误与 API 调用另存 e2e-openmemory-console-errors.json",
+  "results": [
+    {
+      "id": "E2E-OM-01",
+      "app": "OpenMemory 前端",
+      "action": "控制台加载诊断（预置 om-config + API Key）",
+      "expect": "页面渲染 + /api/v1 调用可达 8020",
+      "observed": "bodyLen=87 text= api= | consoleErr=PAGEERROR: ReferenceError: AdminTenants is not defined ~~ PAGEERROR: ReferenceError: AdminTenants is not defined ~~ The above error occurred in the <App> component:\n\n    at App (http://localhost:3010/src/App.tsx:177:95)\n\nConsider adding an error boundary to your tree to customize error handling behavior.\nVisit http ~~ PAGEERROR: ReferenceError: AdminTenants is no",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r3-om-console",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\201-r3-om-console.png"
+    },
+    {
+      "screenshot": "r3-rb-persona-step4_e2e",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\202-r3-rb-persona-step4_e2e.png"
+    },
+    {
+      "screenshot": "r3-rb-persona-step4_user",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\203-r3-rb-persona-step4_user.png"
+    },
+    {
+      "id": "E2E-RB-04",
+      "app": "RingBot 前端",
+      "action": "双口径画像列表对比（admin vs step4_user org_default）",
+      "expect": "agent 口径可见集 ⊆ admin 口径（GAP-8/9 UI 观测）",
+      "observed": "{\"step4_e2e\":{\"rowCount\":5,\"snippet\":\"跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 人员管理 人物画像 标签管理 数据标注 记忆管理 系统管理 首页 / 综合管理 / 人物画像 数据范围：城西区 · 城西区司法局 人物画像管理 搜索 人员ID 标签数量 置信度 版本 最后同步 更新时间 操作 f1159a63-4829-4587-886d-1b9381c9a680 0 0% 6 2026-12-19T12:14:58.744\"},\"step4_user\":{\"rowCount\":5,\"snippet\":\"跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据",
+      "verdict": "INFO",
+      "note": ""
+    }
+  ]
+}

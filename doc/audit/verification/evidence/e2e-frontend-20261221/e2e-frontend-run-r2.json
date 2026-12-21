@@ -1,0 +1,167 @@
+{
+  "round": "V380-E2E-FRONTEND-R2",
+  "executed_at": "2026-12-21T03:48:46.796Z",
+  "note": "密码/令牌不落 evidence；step4_user 令牌为探针口径重签（sub=step4_user, org_ids=[org_default]）",
+  "temp_fixtures": {
+    "memory_marker": "E2E-前端端到端验证R2-wqi8r4"
+  },
+  "results": [
+    {
+      "id": "E2E-OB-01",
+      "app": "OpenBase UI",
+      "action": "登录 → 仪表盘",
+      "expect": "/dashboard",
+      "observed": "http://localhost:5166/dashboard",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "id": "E2E-OB-00",
+      "app": "OpenBase UI",
+      "action": "模块注册表装载（/api/v1/modules 5 模块）",
+      "expect": "侧栏出现记忆/知识库/OpenLLM/画像",
+      "observed": "模块菜单齐备",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "id": "E2E-OB-02",
+      "app": "OpenBase UI",
+      "action": "记忆列表（memory-proxy 读通道 + OB-1 归一）",
+      "expect": "列表渲染且无复合值归属",
+      "observed": "仍为仪表盘? 复合值=无 | OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 记忆管理 ringbot-memory 记忆管理 记忆管理 记忆条目的检索、筛选与维护 记忆类型 软删除（可恢复） 写入记忆 批量删除 记忆内容（摘要） 类型 标签 衰减权重 创建时间 操作 用户自",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-ob-memory-list",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\101-r2-ob-memory-list.png"
+    },
+    {
+      "id": "E2E-OB-03",
+      "app": "OpenBase UI",
+      "action": "写入记忆（写通道 + OpenMemory M4 有主体正向）",
+      "expect": "写入成功",
+      "observed": "写入结果 记忆 ID 894c52bc-14ff-4edc-af84-85b9cdc6c5d0 状态 success 创建时间 2026-12-21T03:47:59.418821Z 查看记忆列表 查看详情",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-ob-memory-write",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\102-r2-ob-memory-write.png"
+    },
+    {
+      "id": "E2E-OB-04",
+      "app": "OpenBase UI",
+      "action": "写→读闭环",
+      "expect": "新记忆可见",
+      "observed": "新记忆可见",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-ob-memory-list2",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\103-r2-ob-memory-list2.png"
+    },
+    {
+      "id": "E2E-OB-05",
+      "app": "OpenBase UI",
+      "action": "知识库列表（rag-proxy → OpenRAG 8010 强制段）",
+      "expect": "页面渲染；强制段下无 agent 身份的 fail-closed 行为可观测",
+      "observed": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 知识库 ringbot-memory 知识库 知识库 知识库列表、索引状态与入口 创建知识库 刷新 当前租户暂无数据（如为权限问题请联系管理员） 共 0 条 1",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-ob-knowledge",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\104-r2-ob-knowledge.png"
+    },
+    {
+      "id": "E2E-OB-06",
+      "app": "OpenBase UI",
+      "action": "对话管理（llm-proxy → OpenLLM 8001）",
+      "expect": "页面渲染/列表",
+      "observed": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 对话管理 ringbot-memory 模型中心 AI 应用 对话与分析 对话管理 会话记录与消息明细 模型筛选 新建会话 导出（JSON） 批量删除 标题 模型 消息数 开始时间 Token 消耗 操作 当前租户暂无数据（如为权限问题请联系管理员）",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-ob-openllm",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\105-r2-ob-openllm.png"
+    },
+    {
+      "id": "E2E-OB-07",
+      "app": "OpenBase UI",
+      "action": "DPS 模板（dps-proxy → DPS 8030）",
+      "expect": "页面渲染",
+      "observed": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 模板族管理 ringbot-memory 概览 标签 标注模板 标注 画像模板 画像 画像模板 评分契约：定义维度、权重与打分规则，激活后参与画像计算；左侧分类仅用于治理 功能分区 标签 → 标注模板 → 标注 → 画像模板 → 画像 标签 语义定义与词表 → 标注模板 采集契约 → 标注 采集记录与审核 → 画像模板 评分契约 → 画",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-ob-portrait",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\106-r2-ob-portrait.png"
+    },
+    {
+      "id": "E2E-OM-01",
+      "app": "OpenMemory 前端",
+      "action": "控制台（同源代理→8020 + X-API-Key，无主体身份）",
+      "expect": "页面渲染；身份守卫语义可观测",
+      "observed": " | api=304 http://localhost:3010/src/api/index.ts;304 http://localhost:3010/src/api/orgs.ts;304 http://localhost:3010/src/api/client.ts;304 http://localhost:3010/src/api/health.ts;304 http://localhost:3010/src/api/memories.ts;304 http://localhost:3010/src/api/sessions.ts",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-om-console",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\107-r2-om-console.png"
+    },
+    {
+      "id": "E2E-RAG-01",
+      "app": "OpenRAG 前端",
+      "action": "real 模式登录（后端无认证面）",
+      "expect": "明确失败反馈",
+      "observed": "OpenRAG 企业级 RAG 平台 登录 登录你的 OpenRAG 账户以继续 电子邮箱 / 用户名 密码 记住我 忘记密码？ 登录 登录失败，请检查账号密码或网络后重试 还没有账号？注册 登录即表示您同意我们的 服务条款 与 隐私政策",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-orag-login",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\108-r2-orag-login.png"
+    },
+    {
+      "id": "E2E-RB-01",
+      "app": "RingBot 前端",
+      "action": "step4_e2e（admin）登录",
+      "expect": "token + user 落 localStorage",
+      "observed": "token OK user={\"username\":\"step4_e2e\",\"role\":\"admin\",\"id\":\"f8e28331-3081-40b2-93fb-aa8a38fff8d",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "id": "E2E-RB-02",
+      "app": "RingBot 前端",
+      "action": "人物画像列表（admin 口径）",
+      "expect": "列表渲染",
+      "observed": "跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 人员管理 人物画像 标签管理 数据标注 记忆管理 系统管理 首页 / 综合管理 / 人物画像 数据范围：城西区 · 城西区司法局 人物画像管理 搜索 人员ID 标签数量 置信度 版本 最后同步 更新时间 操作 f1159a63-4829-4587-886d-1b9",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-rb-persona-admin",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\109-r2-rb-persona-admin.png"
+    },
+    {
+      "id": "E2E-RB-03",
+      "app": "RingBot 前端",
+      "action": "人物画像列表（step4_user agent 非 global 口径，GAP-8/9 UI）",
+      "expect": "仅本单位可见（相对 admin 收窄或为空）",
+      "observed": "admin操作数=2 user操作数=2 | 跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 人员管理 人物画像 标签管理 数据标注 记忆管理 系统管理 首页 / 综合管理 / 人物画像 数据范围：城西区 · 城西区司法局 人物画像管理 搜索 人员ID 标签数量 置信度 版本 最后同步 更新时间 操作 f563b6d",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "r2-rb-persona-user",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\110-r2-rb-persona-user.png"
+    }
+  ]
+}

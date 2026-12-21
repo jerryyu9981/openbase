@@ -1,0 +1,236 @@
+{
+  "round": "V380-E2E-FRONTEND",
+  "executed_at": "2026-12-21T03:42:21.407Z",
+  "note": "密码/令牌不落 evidence；凭据运行时从各仓 .env 读取",
+  "temp_fixtures": {
+    "openllm_users": [
+      "e2e_fe_a_wq87pn",
+      "e2e_fe_b_wq87pn"
+    ],
+    "memory_marker": "E2E-前端端到端验证-wq87pn"
+  },
+  "results": [
+    {
+      "id": "E2E-OB-01",
+      "app": "OpenBase UI",
+      "action": "登录 ringbot-memory → 仪表盘",
+      "expect": "跳转 /dashboard",
+      "observed": "http://localhost:5166/dashboard",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "ob-dashboard",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\01-ob-dashboard.png"
+    },
+    {
+      "id": "E2E-OB-02",
+      "app": "OpenBase UI",
+      "action": "记忆列表（经网关 memory-proxy）",
+      "expect": "列表渲染 + user_id 无复合值",
+      "observed": "无复合值 | OpenBase 仪表盘 个人设置 公共功能 身份与权限 平台配置与密钥 可观测与审计 开发者资源 仪表盘 ringbot-memory 仪表盘 统一入口：公共功能与运行概览 部分概览数据加载失败，对应卡片显示「—」，请稍后刷新 已启用模块 0 本地模块注册表 平台用户数 — OpenBase /users 24h 调用量 0 OpenLLM 最近 24 小时 24h 费用 $0.00 OpenL",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "ob-memory-list",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\02-ob-memory-list.png"
+    },
+    {
+      "id": "E2E-OB-03",
+      "app": "OpenBase UI",
+      "action": "写入记忆",
+      "expect": "写入成功卡片",
+      "observed": "TimeoutError: page.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-test=\"write-content\"]')\u001b[22m\n",
+      "verdict": "FAIL",
+      "note": ""
+    },
+    {
+      "screenshot": "ob-memory-write",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\03-ob-memory-write.png"
+    },
+    {
+      "id": "E2E-OB-04",
+      "app": "OpenBase UI",
+      "action": "写入后列表回读（写→读 E2E 闭环）",
+      "expect": "新写入记忆可见",
+      "observed": "未见新记忆",
+      "verdict": "FAIL",
+      "note": ""
+    },
+    {
+      "screenshot": "ob-memory-list-after-write",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\04-ob-memory-list-after-write.png"
+    },
+    {
+      "id": "E2E-OB-05",
+      "app": "OpenBase UI",
+      "action": "知识库列表（网关→OpenRAG 强制段）",
+      "expect": "渲染或明确 fail-closed 反馈，无越权数据",
+      "observed": "OpenBase 仪表盘 个人设置 公共功能 身份与权限 平台配置与密钥 可观测与审计 开发者资源 仪表盘 ringbot-memory 仪表盘 统一入口：公共功能与运行概览 部分概览数据加载失败，对应卡片显示「—」，请稍后刷新 已启用模块 0 本地模块注册表 平台用户数 — OpenBase /users 24h 调用量 3 OpenLLM 最近 24 小时 24h 费用 $0.00 OpenLLM 最近 24 小时 当前用户 用户名 ringbot-memory 显示名 RingBot Me",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "ob-knowledge-list",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\05-ob-knowledge-list.png"
+    },
+    {
+      "id": "E2E-OB-06",
+      "app": "OpenBase UI",
+      "action": "对话管理页（网关→OpenLLM）",
+      "expect": "页面渲染/列表加载",
+      "observed": "OpenBase 仪表盘 个人设置 公共功能 身份与权限 平台配置与密钥 可观测与审计 开发者资源 仪表盘 ringbot-memory 仪表盘 统一入口：公共功能与运行概览 部分概览数据加载失败，对应卡片显示「—」，请稍后刷新 已启用模块 0 本地模块注册表 平台用户数 — OpenBase /users 24h 调用量 5 OpenLLM 最近 24 小时 24h 费用 $0.00 OpenLLM 最近 24 小时 当前用户 用户名 ringbot-memory 显示名 RingBot Me",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "ob-openllm-conversations",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\06-ob-openllm-conversations.png"
+    },
+    {
+      "id": "E2E-OB-07",
+      "app": "OpenBase UI",
+      "action": "DPS 模板页（网关→DPS）",
+      "expect": "页面渲染",
+      "observed": "OpenBase 仪表盘 个人设置 公共功能 身份与权限 平台配置与密钥 可观测与审计 开发者资源 仪表盘 ringbot-memory 仪表盘 统一入口：公共功能与运行概览 部分概览数据加载失败，对应卡片显示「—」，请稍后刷新 已启用模块 0 本地模块注册表 平台用户数 — OpenBase /users 24h 调用量 5 OpenLLM 最近 24 小时 24h 费用 $0.00 OpenLLM 最近 24 小时 当前用户 用户名 ringbot-memory 显示名 RingBot Me",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "ob-portrait",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\07-ob-portrait.png"
+    },
+    {
+      "id": "E2E-LLM-00",
+      "app": "OpenLLM 前端",
+      "action": "API 供给探针用户 A/B（UI 注册面需邮箱验证码，改走 API fixture）",
+      "expect": "201/200",
+      "observed": "A=201 B=201",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "id": "E2E-LLM-01",
+      "app": "OpenLLM 前端",
+      "action": "用户 A 创建/查看会话列表",
+      "expect": "列表渲染（A 自有会话）",
+      "observed": "列表有会话 | OpenLLM 工作台 模型中心 系统管理 AI 应用 Playground 对话管理 Prompt 实验 对话模板 Prompt 模板 插件管理 工具调用 知识库 RAG 对话 路由与监控 帮助与支持 收起菜单 首页 / AI 应用 / 对话管理 3 E2 e2e_fe_a_wq87pn 新建对话 查看文档 状态 暂无对话 选择一个对话开始聊天，或创建新对话 新建对话 选择模型 qwen2.5:",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "ollm-conv-a",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\08-ollm-conv-a.png"
+    },
+    {
+      "id": "E2E-LLM-02",
+      "app": "OpenLLM 前端",
+      "action": "用户 B 会话列表（GAP-1/6 跨用户隔离）",
+      "expect": "B 不可见 A 的会话",
+      "observed": "B 列表无 A 会话（隔离成立）",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "ollm-conv-b",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\09-ollm-conv-b.png"
+    },
+    {
+      "id": "E2E-DPS-01",
+      "app": "DPS 前端",
+      "action": "admin 登录（/api/v2/auth/login，JWT 带租户上下文）",
+      "expect": "跳转 /dashboard",
+      "observed": "http://localhost:5175/dashboard",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "dps-dashboard",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\10-dps-dashboard.png"
+    },
+    {
+      "id": "E2E-DPS-02",
+      "app": "DPS 前端",
+      "action": "画像任务面（/api/v2/portrait/tasks，前端注入 X-Tenant-ID）",
+      "expect": "页面渲染/任务列表或明确反馈",
+      "observed": "DPS 画像管理 A admin 业务功能 仪表盘 画像管理 标签管理 搜索 报表 系统管理 限流管理 API 管理 审计日志 权限管理 系统监控 折叠 画像管理 画像列表、详情与 360° 视图（建设中）",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "dps-portraits",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\11-dps-portraits.png"
+    },
+    {
+      "id": "E2E-RB-01",
+      "app": "RingBot 前端",
+      "action": "step4_e2e（admin/global）登录",
+      "expect": "进入工作台",
+      "observed": "http://localhost:3001/dashboard",
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "screenshot": "rb-home",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\12-rb-home.png"
+    },
+    {
+      "id": "E2E-RB-02",
+      "app": "RingBot 前端",
+      "action": "人物画像列表（global 管理员口径）",
+      "expect": "列表渲染（全量可见）",
+      "observed": "操作按钮数≈2 | 跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 人员管理 人物画像 标签管理 数据标注 记忆管理 系统管理 首页 / 综合管理 / 人物画像 数据范围：城西区 · 城西区司法局 人物画像管理 搜索 人员ID 标签数量 置信度 版本 ",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "rb-persona-admin",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\13-rb-persona-admin.png"
+    },
+    {
+      "id": "E2E-RB-03a",
+      "app": "RingBot 前端",
+      "action": "step4_user（agent 口径）登录",
+      "expect": "登录成功",
+      "observed": "登录失败（凭据不符）",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "id": "E2E-RB-03b",
+      "app": "RingBot 前端",
+      "action": "人物画像列表（agent 非 global 口径）",
+      "expect": "-",
+      "observed": "step4_user 密码未知，跳过 UI 口径对比（GAP-8/9 已由 API 探针 P8 覆盖）",
+      "verdict": "SKIP",
+      "note": ""
+    },
+    {
+      "id": "E2E-OM-01",
+      "app": "OpenMemory 前端",
+      "action": "控制台首页加载（默认直连网关 8000 + om_api_key）",
+      "expect": "页面渲染 + API 调用可观测",
+      "observed": " | api: 200 http://localhost:3010/src/api/index.ts ; 200 http://localhost:3010/src/api/orgs.ts ; 200 http://localhost:3010/src/api/health.ts ; 200 http://localhost:3010/src/api/client.ts ; 200 http://localhost:3010/src/api/memories.ts ; 200 http://localhost:3010/src/api/sessions.ts",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "om-console",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\14-om-console.png"
+    },
+    {
+      "id": "E2E-RAG-01",
+      "app": "OpenRAG 前端",
+      "action": "real 模式登录（后端无 /auth/login 认证面）",
+      "expect": "登录被拒并给出明确反馈（登记既有认证面缺口，非本批次引入）",
+      "observed": "TimeoutError: page.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[type=\"email\"], input[placeholder*=\"邮箱\"]')\u001b[22m\n",
+      "verdict": "INFO",
+      "note": ""
+    },
+    {
+      "screenshot": "orag-login",
+      "file": "D:\\Trae CN\\myproject\\Dev\\OpenBase\\doc\\audit\\verification\\evidence\\e2e-frontend-20261221\\15-orag-login.png"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "cleaned_at": "2026-12-21T11:52:40+08:00",
+  "openmemory": {
+    "snapshot": [
+      {
+        "id": "894c52bc-14ff-4edc-af84-85b9cdc6c5d0",
+        "owner": "136",
+        "user_id": "136",
+        "is_active": true,
+        "content_head": "E2E-前端端到端验证R2-wqi8r4：用户偏好美式咖啡不加糖"
+      }
+    ],
+    "soft_deleted": 1
+  },
+  "openllm": {
+    "snapshot_users": [
+      {
+        "id": "80bf4549-4a4c-4a62-aa8e-8dcd6ffebe61",
+        "username": "e2e_fe_a_wq87pn",
+        "org": null
+      },
+      {
+        "id": "84b3c5ed-9be8-4d89-b7b1-b1c40c95eb77",
+        "username": "e2e_fe_b_wq87pn",
+        "org": null
+      }
+    ],
+    "snapshot_conversations": [],
+    "downstream_tables": [
+      "tool_calls",
+      "tool_call_chains",
+      "conversation_messages"
+    ],
+    "messages_deleted_by_table": {
+      "tool_calls": 0,
+      "tool_call_chains": 0,
+      "conversation_messages": 0
+    },
+    "conversations_deleted": 0,
+    "users_deleted": 2
+  },
+  "recheck": {
+    "openmemory_e2e_active": 0,
+    "openmemory_active_total": 625,
+    "openllm_e2e_users_left": 0
+  }
+}

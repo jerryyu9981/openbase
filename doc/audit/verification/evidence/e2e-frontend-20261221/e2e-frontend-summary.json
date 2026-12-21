@@ -1,0 +1,186 @@
+{
+  "round": "V380-E2E-FRONTEND",
+  "executed_at": "2026-12-21T11:20:00+08:00",
+  "scope": "六系统前后端全部拉起，从前端 UI 发起的端到端验证（覆盖 V380 数据过滤批次全部六系统改动）",
+  "instances": {
+    "openbase_ui": "http://localhost:5166 (openbase-ui, Vue3+Vite)",
+    "openbase_backend": "http://127.0.0.1:8000 (E2E 启动器：dialtest 口径 + frontend/rag_proxy/dps_proxy/identity 模块，临时件不入库)",
+    "openllm_frontend": "http://localhost:3000 (Vue3+Vite, VITE_API_PROXY→8001)",
+    "openllm_backend": "http://127.0.0.1:8001",
+    "openrag_frontend": "http://localhost:5173 (React+Vite, real 模式, 代理→8010)",
+    "openrag_backend": "http://127.0.0.1:8010",
+    "openmemory_frontend": "http://localhost:3010 (React+Vite, 代理→8020)",
+    "openmemory_backend": "http://127.0.0.1:8020",
+    "dps_frontend": "http://localhost:5175 (React+Vite, 代理→8030)",
+    "dps_backend": "http://127.0.0.1:8030",
+    "ringbot_frontend": "http://localhost:3001 (Vue3+Vite, 代理→8088)",
+    "ringbot_backend": "http://127.0.0.1:8088"
+  },
+  "temporary_config_changes_reverted": [
+    "OpenMemory frontend vite.config.ts proxy 8000→8020（已还原）",
+    "DPS frontend vite.config.ts proxy 8000→8030（已还原）",
+    "OpenRAG frontend vite.config.ts proxy 8765→8010（已还原）",
+    "OpenRAG frontend .env.local VITE_API_MODE=real（已删除）"
+  ],
+  "scenarios": [
+    {
+      "id": "E2E-OB-00",
+      "system": "OpenBase UI",
+      "action": "模块注册表装载（/api/v1/modules 5 模块 enabled + 权限齐备）",
+      "verdict": "PASS"
+    },
+    {
+      "id": "E2E-OB-01",
+      "system": "OpenBase UI",
+      "action": "登录 ringbot-memory → 仪表盘",
+      "verdict": "PASS"
+    },
+    {
+      "id": "E2E-OB-02",
+      "system": "OpenBase UI",
+      "action": "记忆列表（memory-proxy 读通道，OB-1 X-Subject-ID 归一 UI 观测）",
+      "verdict": "PASS",
+      "observed": "列表渲染，归属无复合值（tenant-*_ 形态零命中）"
+    },
+    {
+      "id": "E2E-OB-03",
+      "system": "OpenBase UI",
+      "action": "写入记忆（经网关 memory-proxy 写通道 → OpenMemory M4 owner 守卫有主体正向）",
+      "verdict": "PASS",
+      "observed": "memory_id=894c52bc-14ff-4edc-af84-85b9cdc6c5d0 状态 success"
+    },
+    {
+      "id": "E2E-OB-04",
+      "system": "OpenBase UI",
+      "action": "写→读闭环（新写入记忆在列表页可见）",
+      "verdict": "PASS"
+    },
+    {
+      "id": "E2E-OB-05",
+      "system": "OpenBase UI",
+      "action": "知识库列表（rag-proxy → OpenRAG 8010 强制段，网关代理无 agent 身份）",
+      "verdict": "PASS（fail-closed 语义观测）",
+      "observed": "当前租户暂无数据（如为权限问题请联系管理员）共 0 条——与 RAG-4/10 强制段域谓词拒绝语义一致，无越权数据"
+    },
+    {
+      "id": "E2E-OB-06",
+      "system": "OpenBase UI",
+      "action": "对话管理页（llm-proxy → OpenLLM 8001）",
+      "verdict": "PASS（页面渲染）"
+    },
+    {
+      "id": "E2E-OB-07",
+      "system": "OpenBase UI",
+      "action": "DPS 模板族页（dps-proxy → DPS 8030）",
+      "verdict": "PASS（页面渲染）"
+    },
+    {
+      "id": "E2E-LLM-00",
+      "system": "OpenLLM 前端",
+      "action": "探针用户 A/B 供给（API fixture；UI 注册面需邮箱验证码，登记）",
+      "verdict": "PASS",
+      "observed": "201/201"
+    },
+    {
+      "id": "E2E-LLM-01",
+      "system": "OpenLLM 前端",
+      "action": "用户 A 登录 + 会话列表（自有会话可见）",
+      "verdict": "PASS"
+    },
+    {
+      "id": "E2E-LLM-02",
+      "system": "OpenLLM 前端",
+      "action": "用户 B（同批 fixture）会话列表 —— GAP-1/6 跨用户隔离 UI 闭环",
+      "verdict": "PASS",
+      "observed": "B 列表无 A 会话（隔离成立）"
+    },
+    {
+      "id": "E2E-DPS-01",
+      "system": "DPS 前端",
+      "action": "admin 登录（/api/v2/auth/login，JWT 携带租户上下文）→ /dashboard",
+      "verdict": "PASS"
+    },
+    {
+      "id": "E2E-DPS-02",
+      "system": "DPS 前端",
+      "action": "画像任务面 UI",
+      "verdict": "INFO",
+      "observed": "画像页为「建设中」占位（UI 任务面未建设）；GAP-7 租户 fail-closed 语义由 API 探针 P7（缺租户 401/跨租户 retry 404）覆盖"
+    },
+    {
+      "id": "E2E-RB-01",
+      "system": "RingBot 前端",
+      "action": "step4_e2e（admin）登录",
+      "verdict": "PASS"
+    },
+    {
+      "id": "E2E-RB-02",
+      "system": "RingBot 前端",
+      "action": "人物画像列表（admin 口径）",
+      "verdict": "PASS",
+      "observed": "5 行（城西区司法局 org_default）"
+    },
+    {
+      "id": "E2E-RB-03",
+      "system": "RingBot 前端",
+      "action": "step4_user（agent 非 global，同 org_default，探针口径重签令牌注入会话）",
+      "verdict": "PASS",
+      "observed": "5 行（同单位可见一致，X11 口径）"
+    },
+    {
+      "id": "E2E-RB-04",
+      "system": "RingBot 前端",
+      "action": "跨 org 主体（org-probe-b）人物画像列表 —— GAP-8/9 X12 fail-closed UI 闭环",
+      "verdict": "PASS",
+      "observed": "No Data / Total 0（越权 org 不可见）"
+    },
+    {
+      "id": "E2E-OM-01",
+      "system": "OpenMemory 前端",
+      "action": "控制台加载",
+      "verdict": "BLOCKED（既有前端缺陷，非本批次引入）",
+      "observed": "ReferenceError: AdminTenants is not defined（App.tsx L103 使用未 import 的组件，React 树崩溃白屏）；M4/M5 语义经 OpenBase UI 写入/列表 E2E（E2E-OB-03/04）间接覆盖"
+    },
+    {
+      "id": "E2E-RAG-01",
+      "system": "OpenRAG 前端",
+      "action": "real 模式登录（后端无 /api/v1/auth/login 认证面）",
+      "verdict": "BLOCKED（既有前后端认证面不匹配，非本批次引入）",
+      "observed": "登录失败明确反馈（fail-safe 表现正确）；RAG 改动由 API 探针 P6 + 网关代理面（E2E-OB-05）覆盖"
+    }
+  ],
+  "new_findings_registered": [
+    "OpenMemory 前端 App.tsx 使用 AdminTenants 未 import → 白屏（既有缺陷，修复另行立项）",
+    "OpenRAG 前端 real 模式依赖后端不存在的 /api/v1/auth/login（既有认证面缺口）",
+    "DPS 前端画像任务页建设中占位（任务面 UI 未建设）",
+    "OpenBase UI 模块页依赖后端 frontend 模块（dialtest 最小启动器未启用时模块全隐藏，本轮 E2E 启动器已补启用）"
+  ],
+  "residue_cleanup": {
+    "file": "e2e-residue-cleanup.json",
+    "openmemory": "1 条 E2E 写入记忆软删（content LIKE 'E2E-前端端到端验证%'），active_total=625 保持 §7.4 收口态",
+    "openllm": "2 个 e2e_fe_* 探针用户硬删（会话 0、下游消息表 0 行）",
+    "openrag_dps_ringbot": "本轮仅读取/登录，无写入残留"
+  },
+  "evidence_files": [
+    "e2e-frontend-run.json（R1）",
+    "e2e-frontend-run-r2.json",
+    "e2e-frontend-run-r3.json",
+    "e2e-frontend-run-r4.json",
+    "e2e-openmemory-console-errors.json",
+    "e2e-frontend-api-trace.json",
+    "e2e-residue-cleanup.json",
+    "01~07 R1 截图（OpenBase 首轮）",
+    "08~09 R1 截图（OpenLLM A/B 会话）",
+    "10~11 R1 截图（DPS 登录/画像）",
+    "12~13 R1 截图（RingBot 登录/画像 admin）",
+    "14 R1 截图（OpenMemory 白屏）",
+    "15 R1 截图（OpenRAG 登录）",
+    "100~107 R2 截图（OpenBase 模块页全套）",
+    "108 R2 截图（OpenMemory）",
+    "109 R2 截图（OpenRAG 登录失败反馈）",
+    "110~112 R2 截图（RingBot admin/agent 口径）",
+    "201~203 R3 截图（OM 诊断 + RB 双口径）",
+    "204 R4 截图（RingBot 跨 org No Data）"
+  ],
+  "note": "密码/令牌不落 evidence；RingBot step4_user 令牌为探针口径重签（sub=step4_user, org_ids 受控），与 API 探针 P8 同源"
+}

@@ -1,0 +1,13 @@
+{
+  "console_errors": [
+    "PAGEERROR: ReferenceError: AdminTenants is not defined",
+    "PAGEERROR: ReferenceError: AdminTenants is not defined",
+    "The above error occurred in the <App> component:\n\n    at App (http://localhost:3010/src/App.tsx:177:95)\n\nConsider adding an error boundary to your tree to customize error handling behavior.\nVisit http",
+    "PAGEERROR: ReferenceError: AdminTenants is not defined",
+    "PAGEERROR: ReferenceError: AdminTenants is not defined",
+    "PAGEERROR: ReferenceError: AdminTenants is not defined",
+    "The above error occurred in the <App> component:\n\n    at App (http://localhost:3010/src/App.tsx:177:95)\n\nConsider adding an error boundary to your tree to customize error handling behavior.\nVisit http",
+    "PAGEERROR: ReferenceError: AdminTenants is not defined"
+  ],
+  "api_calls": []
+}
