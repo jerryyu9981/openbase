@@ -1,0 +1,151 @@
+{
+  "cleaned_at": "2026-12-21T10:25:31",
+  "openmemory": {
+    "snapshot": [
+      {
+        "id": "4aece4db-deaa-43e9-940b-ab8337bda073",
+        "owner": "ringbot-voice-delegation-p3",
+        "user_id": "probe-w-2846a9",
+        "is_active": true,
+        "content_head": "PROBE-P1D-7f96ba6c 委托写入探针"
+      },
+      {
+        "id": "842b8a75-8d48-4262-9d73-994b94c239af",
+        "owner": "ringbot-voice-delegation-p3",
+        "user_id": "probe-w-4dfb38",
+        "is_active": true,
+        "content_head": "PROBE-P1D-780f4533 委托写入探针"
+      },
+      {
+        "id": "67322819-e0c5-46b6-8486-b654142269ba",
+        "owner": "ringbot-voice-delegation-p3",
+        "user_id": "probe-w-161a19",
+        "is_active": true,
+        "content_head": "PROBE-P1D-c9d389da 委托写入探针"
+      },
+      {
+        "id": "f2c7feac-0604-4981-b4b2-adb730c2a29d",
+        "owner": "ringbot-voice-delegation-p3",
+        "user_id": "probe-w-6d6ad1",
+        "is_active": true,
+        "content_head": "PROBE-P1D-c91e089e 委托写入探针"
+      }
+    ],
+    "soft_deleted": "4",
+    "idempotent_rerun_affected": "0"
+  },
+  "openllm": {
+    "snapshot_users": [
+      {
+        "id": "858da47e-78f0-49dc-ae4f-7b2e3becbe85",
+        "username": "probea_p6_77f05a98",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      },
+      {
+        "id": "0fbe3846-6c48-4ffa-9e10-6f95e2ddedd2",
+        "username": "probeb_p6_77f05a98",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      },
+      {
+        "id": "0a98712d-54cc-437e-8b4d-176177898853",
+        "username": "probea_p6_192f0381",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      },
+      {
+        "id": "2f69f44b-e670-4bd2-bc72-9d2da3b60720",
+        "username": "probeb_p6_192f0381",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      },
+      {
+        "id": "b9530684-12fd-4f68-ad06-812bb2e93e01",
+        "username": "probea_p6_c7182530",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      },
+      {
+        "id": "479e7f2a-839e-4ca4-aa5e-28d9842a93b8",
+        "username": "probeb_p6_c7182530",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      },
+      {
+        "id": "fdb60b02-372c-4cba-bdbc-eaef697e622c",
+        "username": "probea_p6_6aa0eeae",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      },
+      {
+        "id": "ebe9b08c-9490-412e-8d52-e18b1f2932b5",
+        "username": "probeb_p6_6aa0eeae",
+        "org": "ae2130a8-14fe-4606-a5cf-09ce75d3d1f1"
+      }
+    ],
+    "snapshot_conversations": [
+      {
+        "id": "aa2393a8-3147-406d-83f1-577944e6151f",
+        "user_id": "858da47e-78f0-49dc-ae4f-7b2e3becbe85",
+        "title": "probe-a-77f05a98"
+      },
+      {
+        "id": "49e124f0-0cd3-4727-9f22-8ce107fe589c",
+        "user_id": "0a98712d-54cc-437e-8b4d-176177898853",
+        "title": "probe-a-192f0381"
+      },
+      {
+        "id": "bcdb09ed-7608-4107-8895-f9f7916ac6c8",
+        "user_id": "b9530684-12fd-4f68-ad06-812bb2e93e01",
+        "title": "probe-a-c7182530"
+      },
+      {
+        "id": "769ac71d-4656-4b0d-b056-e1fac2692a27",
+        "user_id": "fdb60b02-372c-4cba-bdbc-eaef697e622c",
+        "title": "probe-a-6aa0eeae"
+      }
+    ],
+    "messages_deleted_by_table": {
+      "tool_calls": null,
+      "tool_call_chains": null,
+      "conversation_messages": null
+    },
+    "users_deleted": "8",
+    "conversations_deleted": "4"
+  },
+  "openrag": {
+    "snapshot": [
+      {
+        "id": "1e7e05f0-684e-4765-bc96-a5f8f0c636c1",
+        "name": "probe-col-diag-2",
+        "tenant_code": "probe-t-x9",
+        "agent_id": "agent-probe-1"
+      },
+      {
+        "id": "1bbff217-fafb-463a-8c12-7a833f503632",
+        "name": "probe-col-eb287859",
+        "tenant_code": "probe-t-342759eb",
+        "agent_id": "agent-probe-1"
+      },
+      {
+        "id": "9b9906b3-6ee9-444a-bd45-7ff9aca92c5c",
+        "name": "probe-col-13bc3efc",
+        "tenant_code": "probe-t-92effd23",
+        "agent_id": "agent-probe-1"
+      },
+      {
+        "id": "81aeeced-c5cb-4e4d-aaeb-e053eb6c200b",
+        "name": "probe-col-271db8b6",
+        "tenant_code": "probe-t-e22432da",
+        "agent_id": "agent-probe-1"
+      }
+    ],
+    "deleted": "4"
+  },
+  "recheck": {
+    "openmemory_probe_w_left": 4,
+    "openmemory_owner_null_active": 0,
+    "openmemory_active_total": 625,
+    "openllm_probe_users_left": 0,
+    "openllm_probe_conversations_left": 0,
+    "openrag_probe_collections_left": 0,
+    "openmemory_probe_w_active": 0,
+    "openmemory_probe_w_soft_deleted_kept": 4
+  },
+  "conclusion": "探针残留清理完成：OpenMemory 4 条软删（active=0，M3 范式保留软删行）/ OpenLLM 4 会话+8 探针用户硬删（含 3 张下游消息表清空）/ OpenRAG 4 探针集合硬删；复查残留=0，owner 空值 active=0 保持，六系统数据面收口状态不回退。",
+  "scope_note": "仅清理评估报告 v1.2.0 §7.4 登记的本轮动态探针残留；OpenMemory 软删行 owner=ringbot-voice-delegation-p3 系既有测试主体（v1.1.15 登记保留），本轮仅按 user_id LIKE probe-w-% 精确触碰 4 行。"
+}
