@@ -1,0 +1,99 @@
+{
+  "round": "WALKTHROUGH-OB-UI-R7-WARN-CLEANUP",
+  "executed_at": "2026-12-21T04:37:51.225Z",
+  "scope": "8 项 404 WARN 清理回归：1 项前端探针路径代码修复 + 7 项 E2E 启动器扩模块（users/dict/logs/ai_apps/gateway）",
+  "fix_detail": {
+    "frontend_code": "openbase-ui MemoryMonitor.vue L138 探针路径 /memory-proxy/{key} → health 段修正（readiness/liveness 补 /health/ 前缀，health 保持原路径）；单测 memory-monitor.spec.ts 3 passed 同步更新断言",
+    "launcher": "openbase_e2e_server.py（临时件）补启用 users/dict/logs/ai_apps/gateway 五模块并重启 8000",
+    "dashboard_note": "dashboard /api/v1/users 由 404（模块缺失）收敛为 403（账户无 users:view 权限码，RBAC 语义正确，页面优雅降级）"
+  },
+  "results": [
+    {
+      "slug": "fix-memory-monitor",
+      "url": "/memory/monitor",
+      "text_len": 1851,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 运行监控 ringbot-memory 记忆管理 运行监控 记忆服务健康探针与运行指标 最近 24 小时 刷新 健康检查（health） ",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "slug": "fix-dashboard",
+      "url": "/dashboard",
+      "text_len": 328,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 仪表盘 ringbot-memory 仪表盘 统一入口：公共功能与运行概览 部分概览数据加载失败，对应卡片显示「—」，请稍后刷新 已启用模",
+      "api_4xx": [
+        "403 /api/v1/users"
+      ],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "WARN"
+    },
+    {
+      "slug": "fix-openllm-apps",
+      "url": "/openllm/apps",
+      "text_len": 165,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 AI 应用 ringbot-memory 模型中心 AI 应用 对话与分析 AI 应用 基于模型能力构建的应用 创建应用 应用名称 模型绑",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "slug": "fix-gateway-services",
+      "url": "/gateway/services",
+      "text_len": 521,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 日志中心 统一监控 GPU 资源 用量统计 计费 服务发现与编排 聚合网关测试 成本分析 告警中心 画像系统监控 AI 能力治理 开发者资源 服务发现与编排 ring",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "slug": "fix-service-discovery",
+      "url": "/platform/observability/service-discovery",
+      "text_len": 521,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 日志中心 统一监控 GPU 资源 用量统计 计费 服务发现与编排 聚合网关测试 成本分析 告警中心 画像系统监控 AI 能力治理 开发者资源 服务发现与编排 ring",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "slug": "fix-config-dicts",
+      "url": "/platform/config/dicts",
+      "text_len": 302,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 全局配置 数据字典 模块开关 API 密钥 画像接口限流 可观测与审计 AI 能力治理 开发者资源 数据字典 ringbot-memory 数据字典 字典类型与字典项集中管理（数据",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "slug": "fix-obs-logs",
+      "url": "/platform/observability/logs",
+      "text_len": 1714,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 日志中心 统一监控 GPU 资源 用量统计 计费 服务发现与编排 聚合网关测试 成本分析 告警中心 画像系统监控 AI 能力治理 开发者资源 日志中心 ringbot",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    },
+    {
+      "slug": "fix-obs-app-calls",
+      "url": "/platform/observability/app-calls",
+      "text_len": 187,
+      "snippet": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 应用调用记录 ringbot-memory 应用调用记录 跨应用调用明细（服务端分页） 应用 全部 状态 全部 成功 失败 刷新 应用 状",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "verdict": "PASS"
+    }
+  ],
+  "verdict_stat": {
+    "pass": 7,
+    "warn": 1,
+    "fail": 0
+  }
+}

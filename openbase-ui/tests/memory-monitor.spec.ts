@@ -35,10 +35,10 @@ beforeEach(() => {
     if (url === '/memory-proxy/health') {
       return Promise.resolve({ data: { code: 0, data: { status: 'healthy', version: '7.8.0' } } })
     }
-    if (url === '/memory-proxy/readiness') {
+    if (url === '/memory-proxy/health/readiness') {
       return Promise.resolve({ data: { code: 0, data: { status: 'ready' } } })
     }
-    if (url === '/memory-proxy/liveness') {
+    if (url === '/memory-proxy/health/liveness') {
       return Promise.reject(new Error('connect ECONNREFUSED'))
     }
     if (url === '/memory-proxy/monitor') {
@@ -57,8 +57,8 @@ describe('批次 5：记忆运行监控', () => {
 
     const urls = httpMocks.get.mock.calls.map((call) => call[0])
     expect(urls).toContain('/memory-proxy/health')
-    expect(urls).toContain('/memory-proxy/readiness')
-    expect(urls).toContain('/memory-proxy/liveness')
+    expect(urls).toContain('/memory-proxy/health/readiness')
+    expect(urls).toContain('/memory-proxy/health/liveness')
     expect(urls).toContain('/memory-proxy/monitor')
     expect(httpMocks.get).toHaveBeenCalledWith('/memory-proxy/monitor', { params: { range: '24h' } })
 

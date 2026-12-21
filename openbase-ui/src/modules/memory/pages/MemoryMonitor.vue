@@ -135,7 +135,9 @@ function isHealthyStatus(status: string): boolean {
 async function loadProbe(probe: ProbeState) {
   probe.loading = true
   try {
-    const { data } = await http.get<{ code: number; data: Record<string, unknown> }>(`/memory-proxy/${probe.key}`)
+    // 后端路由：/memory-proxy/health（总健康）与 /memory-proxy/health/{readiness|liveness}
+    const probeUrl = probe.key === 'health' ? '/memory-proxy/health' : `/memory-proxy/health/${probe.key}`
+    const { data } = await http.get<{ code: number; data: Record<string, unknown> }>(probeUrl)
     const payload = (data?.data || {}) as Record<string, unknown>
     const status = String(payload.status ?? payload.state ?? 'ok')
     probe.status = status
