@@ -1,0 +1,115 @@
+{
+  "round": "WALKTHROUGH-RB-FRONTEND-R8b-DYNAMIC-PRECISE",
+  "executed_at": "2026-12-21T04:47:04.322Z",
+  "scope": "RingBot 动态详情精探 v2：实体列表 API 全文解析取真实 ID（script id / taskId / callId / adaptation id），空表如实登记不构造伪数据",
+  "results": [
+    {
+      "probe": "script-editor",
+      "list_api": "/api/scripts/templates",
+      "key": "id",
+      "list_status": "200",
+      "real_id": "d8717267-1eee-487e-8b90-1c8302a6c695"
+    },
+    {
+      "probe": "script-editor",
+      "url": "/script-editor/d8717267-1eee-487e-8b90-1c8302a6c695",
+      "real_id": "d8717267-1eee-487e-8b90-1c8302a6c695",
+      "text_len": 312,
+      "snippet": "跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 系统管理 首页 / 综合管理 / 话术编排器 数据范围：城西区 · 城西区司法局 返回 S4测试-引用绑",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "bounced_to_login": false,
+      "verdict": "PASS"
+    },
+    {
+      "probe": "assessment-template",
+      "list_api": "/api/assessment/templates",
+      "key": "id",
+      "list_status": "200",
+      "real_id": null
+    },
+    {
+      "probe": "assessment-template",
+      "skipped": true,
+      "note": "列表 API 200 但无数据（空表）——动态详情无有效输入，如实登记"
+    },
+    {
+      "probe": "notify-task",
+      "list_api": "/api/v2/call-management/notifications/tasks",
+      "key": "id",
+      "list_status": "200",
+      "real_id": null
+    },
+    {
+      "probe": "notify-task",
+      "skipped": true,
+      "note": "列表 API 200 但无数据（空表）——动态详情无有效输入，如实登记"
+    },
+    {
+      "probe": "call-workspace",
+      "list_api": "/api/v2/correction/call-report/reports",
+      "key": "callId",
+      "list_status": "200",
+      "real_id": "C20261126001"
+    },
+    {
+      "probe": "call-workspace",
+      "url": "/call/workspace/C20261126001",
+      "real_id": "C20261126001",
+      "text_len": 936,
+      "snippet": "跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 系统管理 首页 / 应用中心 · 电话报告 / 通话工作台 数据范围：城西区 · 城西区司法局 陈** ",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "bounced_to_login": false,
+      "verdict": "PASS"
+    },
+    {
+      "probe": "report-evidence",
+      "list_api": "/api/v2/correction/call-report/reports",
+      "key": "taskId",
+      "list_status": "200",
+      "real_id": "T20261126004"
+    },
+    {
+      "probe": "report-evidence",
+      "url": "/call/reports/T20261126004/evidence",
+      "real_id": "T20261126004",
+      "text_len": 252,
+      "snippet": "跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 系统管理 首页 / 应用中心 · 电话报告 / 证据包 数据范围：城西区 · 城西区司法局 Reques",
+      "api_4xx": [
+        "404 /api/v2/correction/call-report/reports/T20261126004/evidence"
+      ],
+      "api_5xx": [],
+      "page_errors": [],
+      "bounced_to_login": false,
+      "verdict": "WARN"
+    },
+    {
+      "probe": "subject-adaptation",
+      "list_api": "/api/v2/correction/call-report/adaptations",
+      "key": "id",
+      "list_status": "200",
+      "real_id": "AD20261126001"
+    },
+    {
+      "probe": "subject-adaptation",
+      "url": "/call/subjects/AD20261126001/adaptation",
+      "real_id": "AD20261126001",
+      "text_len": 552,
+      "snippet": "跳到主内容 社区矫正智能语音管理平台 RingBot · 聆音智能语音机器人 数据范围：城西区 管理员 总览驾驶舱 运行总览 经典首页 实时会话 应用中心 能力中心 数据治理 系统管理 首页 / 应用中心 · 电话报告 / 特殊群体适配 数据范围：城西区 · 城西区司法局 特殊群",
+      "api_4xx": [],
+      "api_5xx": [],
+      "page_errors": [],
+      "bounced_to_login": false,
+      "verdict": "PASS"
+    }
+  ],
+  "verdict_stat": {
+    "pass": 3,
+    "warn": 1,
+    "fail": 0,
+    "skipped": 2
+  }
+}
