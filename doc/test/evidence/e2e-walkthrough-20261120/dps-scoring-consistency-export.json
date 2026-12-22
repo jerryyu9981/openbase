@@ -1,0 +1,421 @@
+{
+  "exported_at": "2026-11-19T17:35:29.991Z",
+  "filters": {
+    "category_code": null,
+    "only_active": true
+  },
+  "summary_text": "SC-SCORE-MISMATCH×49、SC-RULE-WITHOUT-SOURCE×116",
+  "report": {
+    "scanned": {
+      "templates": 36,
+      "annotation_templates": 6,
+      "fields": 265
+    },
+    "summary": {
+      "block": 0,
+      "warn": 165,
+      "by_code": {
+        "SC-SCORE-MISMATCH": 49,
+        "SC-RULE-WITHOUT-SOURCE": 116
+      }
+    },
+    "issues": [
+      {
+        "code": "SC-SCORE-MISMATCH",
+        "severity": "WARN",
+        "dimension": "basic",
+        "tag_code": "basic:age_stage",
+        "annotation_template": "cor-anno-basic-v1",
+        "field_key": "age_stage",
+        "detail": {
+          "differences": {
+            "中年": {
+              "template_score": 33.33,
+              "rule_score": 75
+            },
+            "老年": {
+              "template_score": 0,
+              "rule_score": 60
+            },
+            "青壮年": {
+              "template_score": 66.67,
+              "rule_score": 85
+            },
+            "青少年": {
+              "template_score": 100,
+              "rule_score": 60
+            }
+          },
+          "rule_type": "enum_score"
+        },
+        "message": "采集分与画像规则分不一致，画像以规则分为准",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-SCORE-MISMATCH",
+        "severity": "WARN",
+        "dimension": "basic",
+        "tag_code": "basic:education_background",
+        "annotation_template": "cor-anno-basic-v1",
+        "field_key": "education_background",
+        "detail": {
+          "differences": {
+            "初中": {
+              "template_score": 50,
+              "rule_score": 60
+            },
+            "小学": {
+              "template_score": 75,
+              "rule_score": 45
+            },
+            "文盲": {
+              "template_score": 100,
+              "rule_score": 30
+            },
+            "高中/中专": {
+              "template_score": 25,
+              "rule_score": 75
+            },
+            "大专及以上": {
+              "template_score": 0,
+              "rule_score": 90
+            }
+          },
+          "rule_type": "enum_score"
+        },
+        "message": "采集分与画像规则分不一致，画像以规则分为准",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-SCORE-MISMATCH",
+        "severity": "WARN",
+        "dimension": "basic",
+        "tag_code": "basic:employment_status",
+        "annotation_template": "cor-anno-basic-v1",
+        "field_key": "employment_status",
+        "detail": {
+          "differences": {
+            "失业": {
+              "template_score": 25,
+              "rule_score": 35
+            },
+            "无业": {
+              "template_score": 0,
+              "rule_score": 30
+            },
+            "灵活就业": {
+              "template_score": 50,
+              "rule_score": 55
+            },
+            "在职-稳定": {
+              "template_score": 100,
+              "rule_score": 90
+            },
+            "在职-不稳定": {
+              "template_score": 75,
+              "rule_score": 70
+            }
+          },
+          "rule_type": "enum_score"
+        },
+        "message": "采集分与画像规则分不一致，画像以规则分为准",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-SCORE-MISMATCH",
+        "severity": "WARN",
+        "dimension": "basic",
+        "tag_code": "basic:marital_status",
+        "annotation_template": "cor-anno-basic-v1",
+        "field_key": "marital_status",
+        "detail": {
+          "differences": {
+            "丧偶": {
+              "template_score": 0,
+              "rule_score": 45
+            },
+            "已婚": {
+              "template_score": 66.67,
+              "rule_score": 80
+            },
+            "未婚": {
+              "template_score": 100,
+              "rule_score": 65
+            },
+            "离异": {
+              "template_score": 33.33,
+              "rule_score": 50
+            }
+          },
+          "rule_type": "enum_score"
+        },
+        "message": "采集分与画像规则分不一致，画像以规则分为准",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-SCORE-MISMATCH",
+        "severity": "WARN",
+        "dimension": "basic",
+        "tag_code": "basic:household_type",
+        "annotation_template": "cor-anno-basic-v1",
+        "field_key": "household_type",
+        "detail": {
+          "differences": {
+            "外地户籍": {
+              "template_score": 50,
+              "rule_score": 65
+            },
+            "本地户籍": {
+              "template_score": 100,
+              "rule_score": 85
+            },
+            "流动人口": {
+              "template_score": 0,
+              "rule_score": 45
+            }
+          },
+          "rule_type": "enum_score"
+        },
+        "message": "采集分与画像规则分不一致，画像以规则分为准",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-SCORE-MISMATCH",
+        "severity": "WARN",
+        "dimension": "basic",
+        "tag_code": "basic:health_status",
+        "annotation_template": "cor-anno-basic-v1",
+        "field_key": "health_status",
+        "detail": {
+          "differences": {
+            "良好": {
+              "template_score": 100,
+              "rule_score": 90
+            },
+            "重大疾病": {
+              "template_score": 0,
+              "rule_score": 30
+            },
+            "慢性疾病-稳定": {
+              "template_score": 66.67,
+              "rule_score": 70
+            },
+            "慢性疾病-未控制": {
+              "template_score": 33.33,
+              "rule_score": 45
+            }
+          },
+          "rule_type": "enum_score"
+        },
+        "message": "采集分与画像规则分不一致，画像以规则分为准",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-SCORE-MISMATCH",
+        "severity": "WARN",
+        "dimension": "basic",
+        "tag_code": "basic:addiction_level",
+        "annotation_template": "cor-anno-basic-v1",
+        "field_key": "addiction_level",
+        "detail": {
+          "differences": {
+            "无": {
+              "template_score": 100,
+              "rule_score": 90
+            },
+            "中度": {
+              "template_score": 33.33,
+              "rule_score": 35
+            },
+            "轻度": {
+              "template_score": 66.67,
+              "rule_score": 55
+            },
+            "重度": {
+              "template_score": 0,
+              "rule_score": 10
+            }
+          },
+          "rule_type": "enum_score"
+        },
+        "message": "采集分与画像规则分不一致，画像以规则分为准",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "crime",
+        "tag_code": "crime:crime_type",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "crime:crime_type"
+        },
+        "message": "评分规则 crime:crime_type 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "crime",
+        "tag_code": "crime:culpability",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "crime:culpability"
+        },
+        "message": "评分规则 crime:culpability 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "crime",
+        "tag_code": "crime:crime_motive",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "crime:crime_motive"
+        },
+        "message": "评分规则 crime:crime_motive 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "crime",
+        "tag_code": "crime:victim_relation",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "crime:victim_relation"
+        },
+        "message": "评分规则 crime:victim_relation 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "crime",
+        "tag_code": "crime:sentence_feature",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "crime:sentence_feature"
+        },
+        "message": "评分规则 crime:sentence_feature 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "psychology",
+        "tag_code": "psychology:neuroticism",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "psychology:neuroticism"
+        },
+        "message": "评分规则 psychology:neuroticism 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "psychology",
+        "tag_code": "psychology:emotion_state",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "psychology:emotion_state"
+        },
+        "message": "评分规则 psychology:emotion_state 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "psychology",
+        "tag_code": "psychology:cognitive_attribution",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "psychology:cognitive_attribution"
+        },
+        "message": "评分规则 psychology:cognitive_attribution 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "psychology",
+        "tag_code": "psychology:crisis_level",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "psychology:crisis_level"
+        },
+        "message": "评分规则 psychology:crisis_level 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "psychology",
+        "tag_code": "psychology:recidivism_relevance",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "psychology:recidivism_relevance"
+        },
+        "message": "评分规则 psychology:recidivism_relevance 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "behavior",
+        "tag_code": "behavior:report_compliance_rate",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "behavior:report_compliance_rate"
+        },
+        "message": "评分规则 behavior:report_compliance_rate 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "behavior",
+        "tag_code": "behavior:signin_compliance_rate",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "behavior:signin_compliance_rate"
+        },
+        "message": "评分规则 behavior:signin_compliance_rate 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      },
+      {
+        "code": "SC-RULE-WITHOUT-SOURCE",
+        "severity": "WARN",
+        "dimension": "behavior",
+        "tag_code": "behavior:education_participation",
+        "annotation_template": null,
+        "field_key": null,
+        "detail": {
+          "rule_key": "behavior:education_participation"
+        },
+        "message": "评分规则 behavior:education_participation 无标注字段产出（可能由外部系统供数）",
+        "portrait_template": "cor-persona-root-v1"
+      }
+    ],
+    "basis": "active 画像模板 × template_code 绑定的标注模板；只读，不写库",
+    "pagination": {
+      "limit": 20,
+      "offset": 0,
+      "total": 165
+    }
+  }
+}

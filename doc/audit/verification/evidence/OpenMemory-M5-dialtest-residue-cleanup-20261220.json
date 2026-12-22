@@ -1,9 +1,15 @@
 {
-  "cleaned_at": "2026-12-20T15:07:26.577432+00:00",
+  "cleaned_at": "2026-12-21T19:55:15.452473+00:00",
   "reason": "M5 dialtest 多轮重跑对话残留挤出偏好记忆（f07 预取断言）",
   "scope": "今日新增 owner=ringbot-voice-delegation-p3 对话残留（历史 312 行保留）",
-  "found": 0,
-  "rows": [],
-  "affected": 0,
+  "found": 1,
+  "rows": [
+    {
+      "id": "fb34de5f-3b2d-45c2-ad0f-816801d0b1c1",
+      "content": "用户诉求：我想咨询宽带套餐升级，保留原号码，下个月生效可以吗？",
+      "created_at": "2026-12-21 07:11:39.756631+00:00"
+    }
+  ],
+  "affected": 1,
   "idempotent_rerun": 0
 }

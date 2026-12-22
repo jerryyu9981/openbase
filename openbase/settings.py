@@ -795,6 +795,12 @@ class Settings(BaseSettings):
     # 受信入站 + 非保留码时读、写同时 200（见下方 `proxy_code_map` 登记入口）。
     rag_inject_identity_headers: bool = True
 
+    # FUNC-380-11 根治（2026-12-22，RAG-4 写凭据通道）：rag 通道执行 agent 维度。
+    # OpenRAG agent_scope_required=True（RAG-4 强制段）下写路径缺 X-Agent-Id →
+    # 401 AUTH_AGENT_ID_MISSING；协议头规范 §3.6 出站契约本就要求携带该头。
+    # 空（默认）＝不注入（向后兼容）；非空＝rag-proxy 出站补注 X-Agent-Id。
+    rag_agent_id: str = ""
+
     # ---- A 批 A1/A2：出站租户码空间**统一登记入口**（替代原散落的 rag_/memory_ 兜底码字段） ----
     # 内置登记基线见模块常量 `OUTBOUND_RESERVED_TENANT_CODES_BY_TARGET` 与
     # `BUILTIN_DEFAULT_TENANT_CODE_BY_TARGET`（rag=tenant-1、memory=default）；

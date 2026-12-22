@@ -1,0 +1,57 @@
+{
+  "at": "2026-11-19T17:35:22.670Z",
+  "checks": {
+    "preflightApi": {
+      "status": 200,
+      "scoringConsistency": {
+        "block": 0,
+        "warn": 0,
+        "issues": []
+      }
+    },
+    "activationGatePass": {
+      "status": 404,
+      "body": "{\"code\":\"NOT_FOUND\",\"message\":\"全局模板不允许在租户上下文下修改: dps-correction-v1\",\"data\":null,\"timestamp\":\"2026-11-19T17:35:24.090131+00:00\"}",
+      "expect": "200（当前数据 0 个 BLOCK，门禁放行；如为 400/40020 则说明门禁误判）"
+    },
+    "scoringConsistencyPage": {
+      "nums": [
+        "36",
+        "6",
+        "265",
+        "0",
+        "165"
+      ],
+      "rows": 20,
+      "pager": "共 165 条 1 234569",
+      "basis": "口径：active 画像模板 × template_code 绑定的标注模板；只读，不写库",
+      "hasExport": true,
+      "hasFilter": true
+    },
+    "pagination": {
+      "requestedOffset20": true
+    },
+    "export": {
+      "ok": true,
+      "hasReport": true,
+      "summary": true,
+      "exportedAt": "2026-11-19T17:35:29.991Z"
+    },
+    "preflightCard": {
+      "exists": true,
+      "nums": [
+        "0",
+        "0"
+      ],
+      "issuesTable": true,
+      "degraded": false,
+      "text": "评分口径一致性（v2.13.0）0阻断（BLOCK）0告警（WARN）级别问题码标签标注模板说明评分口径一致，未发现问题BLOCK 将阻断模板激活；可通过 SCORING_CONSISTENCY_GATE=warn/off 临时降级。"
+    },
+    "portraitDetail": {
+      "tagScoreCount": 1,
+      "scoringErrorTags": 0,
+      "missingTags": 0,
+      "tooltipText": "采集得分（参考，不计入画像）"
+    }
+  }
+}

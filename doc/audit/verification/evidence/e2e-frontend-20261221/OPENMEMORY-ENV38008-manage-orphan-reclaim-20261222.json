@@ -1,0 +1,51 @@
+{
+  "action": "OPENMEMORY-ENV38008-manage-channel-e2e-20261222",
+  "executed_at": "2026-12-22T19:50:44.893117",
+  "channel": "OpenBase 网关 /api/v1/memory-proxy/memories/manage（ringbot-memory JWT role=org_admin）",
+  "result": {
+    "http": 200,
+    "total": 395,
+    "owner_forms": {
+      "ringbot-voice-delegation-p3": 20
+    },
+    "note": "M2 受信源口径重启（OPENMEMORY_IDENTITY_TRUSTED_PROXY_SOURCES=openbase-memory-proxy + REQUIRE_TENANT_SCOPE + RBAC org/user policies 进程 env 注入）"
+  },
+  "p2_orphan_reclaim": {
+    "orphan_owners": [
+      "f563b6d5-df54-46c3-ae96-411b9d6096f5",
+      "f1159a63-4829-4587-886d-1b9381c9a680"
+    ],
+    "s0_distribution": [
+      [
+        "ringbot-voice-delegation-p3",
+        321,
+        316
+      ],
+      [
+        "1",
+        60,
+        48
+      ],
+      [
+        "136",
+        59,
+        0
+      ],
+      [
+        "179fc89c-c76b-47e7-a0b1-9659d03de663",
+        31,
+        31
+      ],
+      [
+        "user-1",
+        2,
+        0
+      ]
+    ],
+    "s1_snapshot_count": 0,
+    "s2_affected": 0,
+    "s2b_rerun": 0,
+    "conclusion": "可回填清单为空——本地主体 uuid 形态（passthrough 锚定存量）已在前序治理轮清零（M2b-② 测试主体软删 v1.1.15 / F07 治理 v1.0.13），幂等回填 affected=0 如实登记（同 RAG-3 先例）"
+  },
+  "note": "owner 形态如实多形态可见（委托池/数字/uuid/空主）= org_wide 管理通道语义达成"
+}

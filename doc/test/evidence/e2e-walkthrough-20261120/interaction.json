@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-19T17:37:02.220Z",
+  "checks": {
+    "portraitList": {
+      "rowsBefore": 18,
+      "rowsAfterSearch": 4,
+      "hasNext": false,
+      "rowsPage2": 4
+    },
+    "templateListLoaded": true,
+    "templateWorkbenchEntry": {
+      "hasButton": false
+    },
+    "annotations": {
+      "hasTabs": false,
+      "textSample": "OpenBase 仪表盘 个人设置 业务模块 OpenLLM 知识库 记忆 画像 公共功能 身份与权限 平台配置与密钥 可观测与审计 AI 能力治理 开发者资源 标注录入与审核 admin 画像管理 画像模板化（DPS） 标注录入与审核 按标注模板录入事实 → 待办队列 → 审核后联动标签 结构化标注必须归属一个已激活"
+    },
+    "logsCenter": {
+      "hasInput": true,
+      "rows": 20
+    },
+    "moduleSwitchRows": 4,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ]
+  }
+}

@@ -35,6 +35,7 @@ from dataclasses import dataclass
 import pytest
 
 from openbase.modules.protocol_headers.constants import (
+    HEADER_AGENT_ID,
     HEADER_ORG_ID,
     HEADER_PROXY_SOURCE,
     HEADER_REQUEST_ID,
@@ -215,3 +216,54 @@ def test_rag_proxy_policy_disabled_keeps_request_id_for_chain(monkeypatch) -> No
     headers = _build_upstream_headers(StubRequest(request_id="req-chain-9f9f"), _user_ctx())
 
     assert headers[HEADER_REQUEST_ID] == "req-chain-9f9f"
+
+
+# ---------------------------------------------------------------------------
+# 5) RAG-4 写凭据通道（FUNC-380-11 根治，2026-12-22）：出站补注 X-Agent-Id
+# ---------------------------------------------------------------------------
+# 背景：OpenRAG agent_scope_required=True（RAG-4 强制段）下，写路径缺 X-Agent-Id
+# → 401 AUTH_AGENT_ID_MISSING；直连注入头被 PERM_UNTRUSTED_IDENTITY_HEADER 正确
+# 拒绝（防伪造）。协议头规范 §3.6 出站契约（AGENT_OUTBOUND_HEADERS）本就要求
+# rag-proxy 出站携带 X-Agent-Id（执行 agent principal），此处补齐契约缺口。
+
+
+def _set_agent_id(monkeypatch, value: str) -> None:
+    """设置 rag 通道执行 agent 维度（settings 单例属性注入）."""
+    monkeypatch.setattr(get_settings(), "rag_agent_id", value, raising=False)
+
+
+def test_rag_proxy_injects_agent_id_when_configured(monkeypatch) -> None:
+    """rag_agent_id 配置非空：user 主体出站补注 X-Agent-Id（解除 RAG-4 写路径 401）."""
+    _set_policy(monkeypatch, True)
+    _set_fallback(monkeypatch, "tenant-1")
+    _set_agent_id(monkeypatch, "ringbot")
+
+    headers = _build_upstream_headers(StubRequest(), _user_ctx("tenant-1"))
+
+    assert headers[HEADER_AGENT_ID] == "ringbot"
+    # 主维度身份不变：X-User-ID 仍为 user 主体（agent_id 仅执行 agent 标注）
+    assert headers[HEADER_USER_ID] == "1"
+    assert headers[HEADER_USER_ROLE] == "admin"
+
+
+def test_rag_proxy_omits_agent_id_when_unconfigured(monkeypatch) -> None:
+    """rag_agent_id 未配置（默认空）：不注入 X-Agent-Id（向后兼容，回归护栏）."""
+    _set_policy(monkeypatch, True)
+    _set_fallback(monkeypatch, "tenant-1")
+    _set_agent_id(monkeypatch, "")
+
+    headers = _build_upstream_headers(StubRequest(), _user_ctx("tenant-1"))
+
+    assert HEADER_AGENT_ID not in headers
+
+
+def test_rag_proxy_agent_principal_id_takes_precedence(monkeypatch) -> None:
+    """主体自身为 agent（identity.agent_id 有值）：principal 维度优先，配置值不覆盖."""
+    _set_policy(monkeypatch, True)
+    _set_fallback(monkeypatch, "tenant-1")
+    _set_agent_id(monkeypatch, "ringbot-config-fallback")
+
+    agent_ctx = _user_ctx("tenant-1", subject_type="agent")
+    headers = _build_upstream_headers(StubRequest(), agent_ctx)
+
+    assert headers[HEADER_AGENT_ID] == "1"

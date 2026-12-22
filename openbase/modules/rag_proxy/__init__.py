@@ -33,9 +33,11 @@ from pydantic import BaseModel, Field
 from openbase.core.deps.auth import get_current_user, require_delegated_scope
 from openbase.core.errors import BaseError, ErrorCode
 from openbase.modules.protocol_headers import (
+    HEADER_AGENT_ID,
     PROXY_SOURCE_RAG,
     TARGET_SYSTEM_RAG,
     build_outbound_headers,
+    validate_header_value,
 )
 from openbase.modules.protocol_headers.code_space import get_target_code_space
 from openbase.modules.proxy.upstream_observe import (
@@ -194,7 +196,7 @@ def _build_upstream_headers(
             "delegated": {**delegated, "role": "user"},
         }
     fallback_tenant, reserved_tenant_map = _rag_tenant_alignment()
-    return build_outbound_headers(
+    headers = build_outbound_headers(
         request,
         effective_user,
         target_system=TARGET_SYSTEM_RAG,
@@ -206,6 +208,17 @@ def _build_upstream_headers(
         tenant_value_map=reserved_tenant_map,
         org_value_map=reserved_tenant_map,
     )
+    # FUNC-380-11 根治（RAG-4 写凭据通道）：协议头规范 §3.6 出站契约要求
+    # rag-proxy 出站携带 X-Agent-Id（执行 agent principal）。OpenRAG
+    # agent_scope_required=True（RAG-4 强制段）下写路径缺该头 → 401
+    # AUTH_AGENT_ID_MISSING。主体自身为 agent（identity.agent_id）时
+    # build_outbound_headers 已注入 principal 维度，配置值不覆盖；主体为
+    # user（服务账号形态）时按 rag_agent_id 配置补注，空则不注入（向后兼容）。
+    if settings.rag_agent_id and HEADER_AGENT_ID not in headers:
+        headers[HEADER_AGENT_ID] = validate_header_value(
+            HEADER_AGENT_ID, settings.rag_agent_id
+        )
+    return headers
 
 
 def _adapt_response(upstream: httpx.Response) -> JSONResponse:
