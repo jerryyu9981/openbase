@@ -28,7 +28,12 @@ async def ensure_schema(engine: AsyncEngine, schema: str = "openbase") -> None:
     Args:
         engine: 异步引擎。
         schema: schema 名（默认 openbase）。
+
+    SQLite 无 schema 概念（url 以 sqlite 开头时跳过，表平铺建库文件内）。
     """
+    if engine.url.drivername.startswith("sqlite"):
+        logger.info("schema skipped (sqlite)", extra={"schema": schema})
+        return
     async with engine.begin() as conn:
         await conn.execute(
             text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
@@ -53,11 +58,17 @@ async def create_tables(
     metadata = metadata or Base.metadata
     await ensure_schema(engine, schema)
 
-    # 设置 search_path 后建表（使表落在 openbase schema 内）
-    async with engine.begin() as conn:
-        await conn.execute(text(f'SET search_path TO "{schema}"'))
-        await conn.run_sync(metadata.create_all)
-        await conn.execute(text("SET search_path TO public"))
+    is_sqlite = engine.url.drivername.startswith("sqlite")
+    if is_sqlite:
+        # SQLite：表名平铺（不设 metadata.schema），无 search_path 概念
+        async with engine.begin() as conn:
+            await conn.run_sync(metadata.create_all)
+    else:
+        # 设置 search_path 后建表（使表落在 openbase schema 内）
+        async with engine.begin() as conn:
+            await conn.execute(text(f'SET search_path TO "{schema}"'))
+            await conn.run_sync(metadata.create_all)
+            await conn.execute(text("SET search_path TO public"))
     logger.info("tables created", extra={"schema": schema})
 
 

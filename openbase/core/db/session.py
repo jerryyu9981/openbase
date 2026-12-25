@@ -94,10 +94,15 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
         from openbase.settings import get_settings
 
         settings = get_settings()
+        # SQLite 无 schema 概念：表平铺建库文件内，不绑定 metadata.schema
+        # （否则全部 SQL 带 "openbase." 前缀，SQLite 报 unknown database）。
+        effective_schema = (
+            None if settings.db_url.startswith("sqlite") else settings.db_schema
+        )
         init_db(
             settings.db_url,
             settings.db_echo,
-            settings.db_schema,
+            effective_schema,
             settings.db_lock_timeout_ms,
             settings.db_statement_timeout_ms,
         )

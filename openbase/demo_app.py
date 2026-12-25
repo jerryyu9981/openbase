@@ -12,6 +12,7 @@
 import asyncio
 import logging
 import os
+from pathlib import Path
 
 from openbase import init_app
 from openbase.core.db.init import init_database
@@ -75,6 +76,25 @@ for module in (
     settings.enable_module(module)
 
 
+def _ringbot_memory_password() -> str:
+    """读取 ringbot-memory 种子密码：环境变量优先，回退 .env 显式解析.
+
+    uvicorn 不会把 .env 注入进程环境（Settings 不回写 os.environ），
+    自定义键需从仓库根 .env 显式读取。
+    """
+    value = os.getenv("RINGBOT_MEMORY_DEMO_PASSWORD", "").strip()
+    if value:
+        return value
+    env_file = Path(__file__).resolve().parent.parent / ".env"
+    if not env_file.exists():
+        return ""
+    for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if line.startswith("RINGBOT_MEMORY_DEMO_PASSWORD="):
+            return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
 async def _seed_admin(session) -> None:
     """种子数据库 admin 用户（幂等）."""
     from sqlalchemy import select
@@ -91,6 +111,32 @@ async def _seed_admin(session) -> None:
         )
         await session.commit()
         logger.info("admin user seeded to database")
+    await _seed_ringbot_memory_db_user(session)
+
+
+async def _seed_ringbot_memory_db_user(session) -> None:
+    """种子 ringbot-memory 服务用户（幂等；ENV-390-01 记忆链路依赖）.
+
+    密码经环境变量 ``RINGBOT_MEMORY_DEMO_PASSWORD`` 注入（与 RingBot 侧
+    ``OPENBASE_MEMORY_PASSWORD`` 同源），未配置时跳过种子。
+    """
+    from sqlalchemy import select
+
+    password = _ringbot_memory_password()
+    if not password:
+        return
+    result = await session.execute(select(User).where(User.username == "ringbot-memory"))
+    if result.scalar_one_or_none() is None:
+        session.add(
+            User(
+                username="ringbot-memory",
+                password_hash=hash_password(password),
+                display_name="RingBot 记忆服务账号",
+                status=1,
+            )
+        )
+        await session.commit()
+        logger.info("ringbot-memory user seeded to database")
 
 
 def _try_database_init() -> bool:
@@ -101,8 +147,12 @@ def _try_database_init() -> bool:
     """
     try:
         engine = get_engine()
+        # SQLite（OPENBASE_DB_URL=sqlite*，本机开发联调用）：无 schema 概念，
+        # 建表/查询平铺；init_database 内部对 sqlite 自动跳过 schema 与 search_path。
+        target_schema = None if engine.url.drivername.startswith("sqlite") else settings.db_schema
+
         async def _init() -> None:
-            await init_database(engine, settings.db_schema)
+            await init_database(engine, target_schema)
             # 种子 admin 用户
             async with get_session_factory()() as session:
                 await _seed_admin(session)
@@ -125,6 +175,10 @@ def _fallback_to_memory() -> None:
     """数据库不可用时的降级装配：种子内存演示用户（可被测试确定性调用）."""
     UserService.seed_memory_user("admin", "admin123")
     logger.info("fallback: memory demo user seeded (admin/admin123)")
+    ringbot_memory_password = _ringbot_memory_password()
+    if ringbot_memory_password:
+        UserService.seed_memory_user("ringbot-memory", ringbot_memory_password)
+        logger.info("fallback: ringbot-memory demo user seeded")
 
 
 _DB_READY = _try_database_init()
